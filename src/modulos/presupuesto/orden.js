@@ -16,7 +16,7 @@ export function coincidePartida(p,busqueda='',categoria='todos'){
  const grupo=grupoVisual(p);
  const tipo=p.tipo==='ingreso'?'ingresos':p.tipo==='gasto'?'gastos':'ahorro';
  if(categoria!=='todos'&&categoria!==tipo&&categoria!==grupo)return false;
- const texto=normalizar([p.partida??p.nombre,grupo,tipo].join(' '));
+ const texto=normalizar([p.partida??p.nombre,grupo,p.grupo,p.subtipo,tipo].join(' '));
  return normalizar(busqueda).split(/\s+/).every(t=>texto.includes(t));
 }
 export function filasPresupuesto(r,filtro,busqueda='',categoria='todos'){

@@ -344,3 +344,18 @@ test('el ahorro histórico conserva el saldo al mes y el siguiente arrastra solo
  assert.equal(resumenMes(d,febrero,febrero).cuentas.find(c=>c.tipo==='ahorro').saldo,1620000);
  assert.equal(resumenMes(d,marzo,febrero).cuentas.find(c=>c.tipo==='ahorro').saldo,1620000);
 });
+test('catálogo: grupos y subtipos personalizados son visibles y no afectan al importe ni a su signo',()=>{
+ const d=structuredClone(datos);
+ d.partidas=[{id:'comida',nombre:'Comida',grupo:'Personal',tipo:'gasto',id_subtipo:'s1',activa:true,orden:1}];
+ d.grupos_partidas=[{tipo:'gasto',nombre:'Personal'},{tipo:'ingreso',nombre:'Ingresos'}];
+ d.subtipos_partidas=[{id:'s1',tipo:'gasto',grupo:'Personal',nombre:'Alimentación',activa:true}];
+ d.vista_control_mensual[0]={...d.vista_control_mensual[0],id_partida:'comida',partida:'Comida',grupo:'Personal',tipo:'gasto',activa_maestro:true,activa_ejercicio:true};
+ const r=resumenMes(d,mes,mes);
+ assert.equal(r.partidas[0].subtipo,'Alimentación');assert.equal(r.partidas[0].previsto,12000);assert.equal(r.partidas[0].real,5000);
+ const config=vistaConfiguracion(d,r,'catalogo',2030,1);
+ assert.match(config,/Nuevo grupo de gastos/);assert.match(config,/data-action="nuevo-subtipo" data-tipo="gasto" data-grupo="Personal"/);
+ assert.match(config,/Alimentación/);assert.match(config,/data-action="editar-subtipo" data-id="s1"/);
+ const html=vistaPresupuesto(r,'todo',null,[],null,null,'alimentacion');
+ assert.match(html,/Personal/);assert.match(html,/Comida/);assert.match(html,/Alimentación/);
+ assert.equal(r.saldoPagos,resumenMes(datos,mes,mes).saldoPagos);
+});

@@ -8,7 +8,8 @@ export function resumenMes(datos,mes,ahora=today()){
  const saldosActuales=new Map((datos.vista_saldos_cuentas||[]).map(c=>[c.id,cent(c.saldo_actual)]));
  // El ahorro de los meses futuros muestra exclusivamente el saldo real a día de hoy.
  const cuentas=datos.vista_saldos_mensuales.filter(c=>c.mes===mes).map(c=>({...c,saldo:futuro&&c.tipo==='ahorro'&&saldosActuales.has(c.id_cuenta)?saldosActuales.get(c.id_cuenta):cent(c.saldo_registrado)}));
- const partidas=datos.vista_control_mensual.filter(r=>r.mes===mes).map(r=>({...r,previsto:cent(r.importe_previsto),real:cent(r.importe_real),restante:cent(r.pendiente_previsto),desviacionCent:cent(r.desviacion),cantidad:Number(r.numero_movimientos)})).sort((a,b)=>a.orden-b.orden);
+ const subtipos=new Map((datos.subtipos_partidas||[]).map(s=>[s.id,s.nombre])),maestro=new Map((datos.partidas||[]).map(p=>[p.id,p]));
+ const partidas=datos.vista_control_mensual.filter(r=>r.mes===mes).map(r=>({...r,subtipo:subtipos.get(maestro.get(r.id_partida)?.id_subtipo)||'',previsto:cent(r.importe_previsto),real:cent(r.importe_real),restante:cent(r.pendiente_previsto),desviacionCent:cent(r.desviacion),cantidad:Number(r.numero_movimientos)})).sort((a,b)=>a.orden-b.orden);
  const movimientos=datos.movimientos.filter(m=>monthOf(m.fecha)===mes);
  const tipos=new Map(datos.cuentas.map(c=>[c.id,c.tipo]));
  const traspasos=movimientos.filter(m=>m.tipo==='traspaso');

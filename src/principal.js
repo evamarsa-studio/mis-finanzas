@@ -135,6 +135,9 @@ app.addEventListener('click',async e=>{
   else if(a==='editar-objetivo-ahorro')forms.objetivoAhorro(btn.dataset.year);
   else if(a==='editar-cuenta')forms.cuenta(id);
   else if(a==='editar-partida')forms.partida(id);
+  else if(a==='nuevo-grupo')forms.grupoPartida(btn.dataset.tipo);
+  else if(a==='nuevo-subtipo')forms.subtipoPartida(null,btn.dataset.tipo,btn.dataset.grupo);
+  else if(a==='editar-subtipo')forms.subtipoPartida(id);
   else if(a==='editar-ejercicio')forms.ejercicio(btn.dataset.year);
   else if(a==='nuevo-ejercicio')forms.nuevoEjercicio();
   else if(a==='cerrar'||a==='reabrir')forms.cierre(r,a==='reabrir');
