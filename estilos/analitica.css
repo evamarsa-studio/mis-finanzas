@@ -79,3 +79,8 @@
 .analitica-distribucion-fila .analitica-categoria-meta{margin-top:4px;justify-content:space-between;font-size:11px}
 .con-quesito .analitica-categoria-meta{padding-left:19px}
 @media(min-width:660px){.analitica-distribucion.con-quesito{grid-template-columns:minmax(0,210px) minmax(0,1fr);gap:20px;align-items:center}.analitica-quesito{margin:0 auto}}
+
+/* Los títulos de las tres métricas reservan dos líneas, incluso si solo
+   necesitan una; los importes comienzan a la misma altura. */
+.analitica-cifras.tres>.analitica-metrica>span{min-height:2.4em;display:grid;place-items:center;text-align:center}
+@media(max-width:350px){.analitica-cifras.tres>.analitica-metrica>span{font-size:10px}}
