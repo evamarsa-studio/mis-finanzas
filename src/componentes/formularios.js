@@ -1,5 +1,6 @@
 import {esc,cent,euro,today,monthOf,shiftMonth,monthName} from '../utilidades/formato.js';
 import {insert,update,remove,api,rpc} from '../servicios/api.js';
+import {importeSugerido} from '../utilidades/finanzas.js';
 const dlg=()=>document.getElementById('dialog');
 const opt=(v,n,sel)=>'<option value="'+esc(v)+'" '+(String(v)===String(sel)?'selected':'')+'>'+esc(n)+'</option>';
 const entrada=(nombre,label,valor='',extra='')=>'<label>'+label+'<input name="'+nombre+'" value="'+esc(valor)+'" '+extra+'></label>';
@@ -29,7 +30,9 @@ export function movimiento(idPartida,idMovimiento){
  if(!cuentas.length)throw new Error('Crea primero una cuenta.');
  const pagos=cuentas.find(c=>c.tipo==='pagos'),ahorro=cuentas.find(c=>c.tipo==='ahorro');
  const opcCuentas=cuentas.map(c=>[c.id,c.nombre+' '+(c.identificador||'')]);
- const contenido=seleccion('tipo','Tipo de movimiento',[['gasto','Gasto'],['ingreso','Ingreso'],['traspaso','Traspaso entre cuentas']],tipo)+money('importe','Importe (€)',v?.importe??'')+
+ const previsto=datos.vista_control_mensual.find(x=>x.mes===mes&&x.id_partida===idPartida);
+ const importeInicial=v?.importe??importeSugerido(previsto);
+ const contenido=seleccion('tipo','Tipo de movimiento',[['gasto','Gasto'],['ingreso','Ingreso'],['traspaso','Traspaso entre cuentas']],tipo)+money('importe','Importe (€)',importeInicial)+(previsto&&!v&&previsto.grupo!=='Extraordinarios'?'<p class="muted">Previsto este mes: '+euro(cent(previsto.importe_previsto))+' · Pendiente: '+euro(cent(previsto.pendiente_previsto))+'. Puedes cambiar el importe.</p>':'')+
  '<div id="campos-tipo"></div>'+entrada('fecha','Fecha',v?.fecha||fechaParaMes(mes),'type="date" max="'+today()+'" required')+entrada('descripcion','Descripción (opcional)',v?.descripcion||'','maxlength="500" placeholder="Ej. Compra semanal"')+
  '<p class="muted">Un traspaso es solo el registro de una transferencia ya realizada en tu banco, no realiza pagos desde la app.</p>';
  formulario(v?'Editar movimiento':'Nuevo movimiento',contenido,async(fd)=>{
@@ -56,6 +59,7 @@ export function movimiento(idPartida,idMovimiento){
 export function presupuestoMensual(id){
  const {datos,mes}=contexto.estado;const p=datos.partidas.find(x=>x.id===id),fila=datos.presupuesto_mensual.find(x=>x.id_partida===id&&x.mes===mes),anio=Number(mes.slice(0,4)),m=Number(mes.slice(5,7));
  if(!p)throw new Error('No se encontró la partida.');
+ if(p.grupo==='Extraordinarios')throw new Error('Los extraordinarios no tienen presupuesto previsto. Registra el gasto real con +.');
  formulario('Presupuesto · '+p.nombre,money('importe','Importe previsto (€)',fila?.importe_previsto||0)+check('restaurar','Restaurar el importe del presupuesto base',false),async fd=>{
  if(fd.has('restaurar'))await rpc('restaurar_presupuesto_mensual',{p_ejercicio:anio,p_mes:m,p_id_partida:id});
  else await rpc('ajustar_presupuesto_mensual',{p_ejercicio:anio,p_mes:m,p_id_partida:id,p_importe_previsto:monto(fd.get('importe'))});
@@ -63,8 +67,9 @@ export function presupuestoMensual(id){
  });
 }
 export function presupuestoBase(id){
- const {datos,mes}=contexto.estado,anio=Number(mes.slice(0,4)),p=datos.partidas.find(x=>x.id===id),b=datos.presupuesto_base.find(x=>x.ejercicio===anio&&x.id_partida===id);
+ const {datos,ejercicioConfig}=contexto.estado,anio=ejercicioConfig||Number(contexto.estado.mes.slice(0,4)),mes=anio===Number(today().slice(0,4))?monthOf(today()):anio+'-01-01',p=datos.partidas.find(x=>x.id===id),b=datos.presupuesto_base.find(x=>x.ejercicio===anio&&x.id_partida===id);
  if(!p)throw new Error('No se encontró la partida.');
+ if(p.grupo==='Extraordinarios')throw new Error('Los extraordinarios no tienen importe previsto.');
  const nombres=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
  const opciones=nombres.map((x,i)=>[i+1,x]);
  formulario('Presupuesto base · '+p.nombre,money('importe','Importe por cargo (€)',b?.importe_previsto||0)+check('activa','Partida activa en '+anio,b?.activa??true)+
