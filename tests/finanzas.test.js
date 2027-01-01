@@ -69,6 +69,7 @@ test('inicio: total ingresos y gastos, resultado del mes y reales registrados',(
  assert.match(html,/Total gastos<\/span>/);
  assert.doesNotMatch(html,/Total ingresos y entradas|Total gastos y salidas/);
  assert.equal((html.match(/Real registrado:/g)||[]).length,2);
+ assert.match(html,/<div class="resumen-detalle"><div class="resumen-total"><span>Aportación al ahorro<\/span>/);
  assert.ok(html.includes('Resultado del mes</span><strong class="positive">'+euro(r.entradasTotales-r.salidasTotales)));
  const negativo=vistaInicio({...r,salidasTotales:r.entradasTotales+12345});
  assert.ok(negativo.includes('Resultado del mes</span><strong class="negative">'+euro(-12345)));
