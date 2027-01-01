@@ -89,13 +89,17 @@
 @media(min-width:660px){.presupuesto-resumen-grid{gap:10px}.presupuesto-resumen-grid .card{padding:12px}}
 
 /* El mes y su cuadro de mando comparten el fondo de la tarjeta de dinero libre de Inicio. */
-.presupuesto-cabecera{background:#153a3c;border:1px solid #153a3c;border-radius:19px;padding:8px 7px 7px;margin:6px 0 0;color:#fff}
-.presupuesto-cabecera .monthbar{margin:0 2px 9px;gap:7px}
-.presupuesto-cabecera .month-picker{color:#fff;font-size:17px;font-weight:750}
-.presupuesto-cabecera .month-picker option{color:var(--ink);background:#fff}
-.presupuesto-cabecera .monthbar button{background:#ffffff18;color:#fff;border:1px solid #ffffff30}
-.presupuesto-cabecera .monthbar .today-link{color:#d9ebe4}
-.presupuesto-cabecera .status,.presupuesto-cabecera .status.closed{background:#ffffff20;color:#fff}
+:is(.presupuesto-cabecera,.inicio-cabecera){background:#153a3c;border:1px solid #153a3c;border-radius:19px;padding:8px 7px 7px;margin:6px 0 0;color:#fff}
+:is(.presupuesto-cabecera,.inicio-cabecera) .monthbar{margin:0 2px 9px;gap:7px}
+:is(.presupuesto-cabecera,.inicio-cabecera) .month-picker{color:#fff;font-size:17px;font-weight:750}
+:is(.presupuesto-cabecera,.inicio-cabecera) .month-picker option{color:var(--ink);background:#fff}
+:is(.presupuesto-cabecera,.inicio-cabecera) .monthbar button{background:#ffffff18;color:#fff;border:1px solid #ffffff30}
+:is(.presupuesto-cabecera,.inicio-cabecera) .monthbar .today-link{color:#d9ebe4}
+:is(.presupuesto-cabecera,.inicio-cabecera) .status,:is(.presupuesto-cabecera,.inicio-cabecera) .status.closed{background:#ffffff20;color:#fff}
 .presupuesto-cabecera .presupuesto-resumen-grid{gap:5px}
 .presupuesto-cabecera .presupuesto-resumen-grid .card{padding-left:6px;padding-right:6px;color:var(--ink)}
-@media(min-width:660px){.presupuesto-cabecera{padding:10px}.presupuesto-cabecera .presupuesto-resumen-grid{gap:10px}.presupuesto-cabecera .presupuesto-resumen-grid .card{padding:12px}}
+@media(min-width:660px){:is(.presupuesto-cabecera,.inicio-cabecera){padding:10px}.presupuesto-cabecera .presupuesto-resumen-grid{gap:10px}.presupuesto-cabecera .presupuesto-resumen-grid .card{padding:12px}}
+
+.inicio-cabecera .grid{gap:7px}
+.inicio-cabecera .account{color:var(--ink);box-shadow:none;padding:13px 10px}
+@media(min-width:660px){.inicio-cabecera .grid{gap:10px}.inicio-cabecera .account{padding:16px}}

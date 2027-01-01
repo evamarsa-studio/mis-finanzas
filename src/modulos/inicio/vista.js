@@ -6,7 +6,7 @@ const salida=v=>v===0?0:-v;
 const totalResumen=(nombre,total,real)=>'<div class="resumen-detalle"><div class="resumen-total"><span>'+nombre+'</span><strong class="'+colorImporte(total,true)+'">'+euro(total)+'</strong></div>'+(real==null?'':'<div class="resumen-real"><span>Real registrado:</span><span class="'+colorImporte(real,true)+'">'+euro(real)+'</span></div>')+'</div>';
 const linea=(nombre,importe,rol='')=>'<div class="row"><span>'+nombre+'</span><strong class="'+(rol==='objetivo'&&importe>0?'objetivo':colorImporte(importe,rol==='aporte'))+'">'+euro(importe)+'</strong></div>';
 const claseTotal=v=>'total-destacado '+(v<0?'total-negativo':v>0?'total-positivo':'total-neutro');
-export function vistaInicio(r){
+export function vistaInicio(r,selectorMes=''){
  const futuro=r.futuro??r.mes>monthOf(today());
  const resultado=r.entradasTotales-r.salidasTotales;
  const gastos=r.gastosReales+r.gastosPendientes;
@@ -20,7 +20,7 @@ export function vistaInicio(r){
   return '<article class="card account '+(c.tipo==='ahorro'?'saving':'payments')+'"><span class="eyebrow">'+esc(c.nombre)+' '+esc(c.identificador||'')+'</span><strong class="amount '+colorImporte(saldo)+'">'+euro(saldo)+'</strong><span class="muted small">'+nota+'</span></article>';
  }).join('');
  const disfrute=r.partidas.filter(p=>p.grupo==='Disfrute'||p.partida==='Otros gastos'||p.partida==='Otros gastos de pagos');
- return (futuro?'<p class="notice">Mes futuro · Pagos previstos y ahorro real registrado.</p>':'')+'<div class="grid">'+cards+'</div>'
+ return '<section class="inicio-cabecera" aria-label="Cuentas del mes">'+selectorMes+'<div class="grid">'+cards+'</div></section>'+(futuro?'<p class="notice">Mes futuro · Pagos previstos y ahorro real registrado.</p>':'')
  +'<article class="card hero '+(r.dineroLibre<0?'negative':'')+'"><div class="pending-line"><span>Gastos pendientes de pago</span><b>'+euro(r.gastosPendientes)+'</b></div><div class="eyebrow">Dinero libre del mes</div><div class="amount">'+euro(r.dineroLibre)+'</div>'+(!futuro&&r.ingresosPendientes>0?'<div class="muted small">Con el saldo registrado: '+euro(r.disponibleRegistrado)+'</div>':'')+'<button class="hero-action" data-action="pendientes">Ver desglose de pendientes <span>›</span></button></article>'
  +'<h2 class="section">Disfrute y otros gastos</h2><article class="card">'+(disfrute.map(progreso).join('')||'<div class="empty">Sin partidas de disfrute</div>')+'</article>'
  +'<h2 class="section">Ahorro del mes</h2><article class="card ahorro-resumen"><div class="ahorro-detalles">'+linea('Objetivo habitual',r.objetivo,'objetivo')+linea('Aportado realmente',r.aportado,'aporte')+linea('Retirado del ahorro',r.retirado?-r.retirado:0)+'</div><div class="ahorro-destacado '+claseTotal(r.ahorroNeto)+'"><span>Ahorro neto real</span><strong class="'+colorImporte(r.ahorroNeto,true)+'">'+euro(r.ahorroNeto)+'</strong></div></article>'

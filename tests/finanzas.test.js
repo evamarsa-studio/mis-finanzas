@@ -270,3 +270,16 @@ test('la aportación prevista suma objetivo habitual y extras destinadas al ahor
  assert.ok(html.includes('<small>Por aportar</small><b>'+euro(307143)));
  assert.match(html,/Ahorro del mes/);
 });
+
+test('inicio: selector y cuentas de banco agrupados sin cambiar sus colores ni unir el dinero libre',()=>{
+ const r=resumenMes(datos,mes,mes);
+ const selector='<div class="monthbar"><select id="selector-mes"><option>Enero de 2030</option></select></div>';
+ const html=vistaInicio(r,selector);
+ const cabecera=html.split('<section class="inicio-cabecera"')[1].split('</section>')[0];
+ assert.ok(cabecera.includes(selector));
+ assert.match(cabecera,/card account payments/);
+ assert.match(cabecera,/card account saving/);
+ assert.doesNotMatch(cabecera,/Dinero libre del mes/);
+ assert.match(html,/card hero/);
+ assert.equal((html.match(/id="selector-mes"/g)||[]).length,1);
+});
