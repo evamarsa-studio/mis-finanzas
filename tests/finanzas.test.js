@@ -81,17 +81,16 @@ function ejemploExtra(){
  d.vista_saldos_mensuales.push({mes:mesJunio,tipo:'pagos',nombre:'Pagos',saldo_registrado:450},{mes:mesJunio,tipo:'ahorro',nombre:'Ahorro',saldo_registrado:1100});
  return d;
 }
-test('mes futuro: inicia con ingresos de su mes, no con el saldo real de enero',()=>{
+test('mes futuro: suma nómina y extra íntegramente, sin descontar ahorro previsto',()=>{
  const d=ejemploExtra(),r=resumenMes(d,mesJunio,ahoraEnero);
- assert.equal(r.pagosPrevistos,250060);
- assert.equal(r.dineroLibre,100060);
- assert.equal(r.reservaAhorro,277143);
+ assert.equal(r.pagosPrevistos,527203);
+ assert.equal(r.dineroLibre,377203);
  assert.equal(r.entradasTotales,527203);
- assert.equal(r.salidasTotales,427143);
+ assert.equal(r.salidasTotales,150000);
  assert.equal(r.ahorroNeto,0);
  const html=vistaInicio(r);
- assert.ok(html.includes('Incluye traspaso previsto a ahorro'));
- assert.ok(html.includes(euro(-277143)));
+ assert.doesNotMatch(html,/Incluye traspaso previsto a ahorro/);
+ assert.ok(html.includes('<strong class="amount ">'+euro(527203)));
  assert.ok(html.includes('Previsto antes de gastos'));
  assert.ok(html.includes('Saldo real registrado'));
  assert.doesNotMatch(html,/Previsión a fin de mes/);
@@ -99,21 +98,21 @@ test('mes futuro: inicia con ingresos de su mes, no con el saldo real de enero',
 test('mes futuro siguiente al cerrado: conserva el saldo pendiente de pagos real',()=>{
  const d=ejemploExtra();
  d.vista_resumen_mensual.push({mes:'2030-05-01',cerrado:true,saldo_pagos:42});
- assert.equal(resumenMes(d,mesJunio,ahoraEnero).pagosPrevistos,254260);
+ assert.equal(resumenMes(d,mesJunio,ahoraEnero).pagosPrevistos,531403);
 });
 test('mes abierto: suma ingresos pendientes una sola vez, no anticipa su cobro en el saldo bancario',()=>{
  const d=ejemploExtra(),r=resumenMes(d,mesJunio,mesJunio);
  assert.equal(r.saldoPagos,45000);
- assert.equal(r.dineroLibre,145060);
+ assert.equal(r.dineroLibre,422203);
  assert.equal(r.disponibleRegistrado,-105000);
 });
-test('extra cobrada y traspasada: no se duplica la reserva ni el ahorro real',()=>{
+test('extra cobrada y traspasada: solo se descuenta el traspaso real',()=>{
  const d=ejemploExtra(),f=d.vista_resumen_mensual.at(-1),p=d.vista_control_mensual.at(-1);
  f.ingresos_reales=2771.43;f.ingresos_pendientes=2500.60;f.ahorro_neto_real=2771.43;
  p.importe_real=2771.43;p.pendiente_previsto=0;
  d.movimientos.push({fecha:'2030-06-01',tipo:'ingreso',id_partida:'extra',id_cuenta:'p',importe:2771.43},{fecha:'2030-06-02',tipo:'traspaso',id_cuenta:'p',id_cuenta_destino:'a',importe:2771.43});
  const r=resumenMes(d,mesJunio,'2030-06-02');
- assert.equal(r.reservaAhorro,0);assert.equal(r.salidasRegistradas,277143);assert.equal(r.salidasTotales,427143);assert.equal(r.ahorroNeto,277143);
+ assert.equal(r.salidasRegistradas,277143);assert.equal(r.salidasTotales,427143);assert.equal(r.ahorroNeto,277143);
 });
 test('extra ingresada directamente en ahorro: figura como destinada a ahorro sin duplicar movimientos',()=>{
  const d=ejemploExtra(),f=d.vista_resumen_mensual.at(-1),p=d.vista_control_mensual.at(-1);
@@ -121,13 +120,15 @@ test('extra ingresada directamente en ahorro: figura como destinada a ahorro sin
  p.importe_real=2771.43;p.pendiente_previsto=0;
  d.movimientos.push({fecha:'2030-06-01',tipo:'ingreso',id_partida:'extra',id_cuenta:'a',importe:2771.43});
  const r=resumenMes(d,mesJunio,mesJunio);
- assert.equal(r.reservaAhorro,0);assert.equal(r.aportado,277143);assert.equal(r.salidasTotales,427143);assert.equal(r.ahorroNeto,277143);
+ assert.equal(r.aportado,277143);assert.equal(r.salidasTotales,427143);assert.equal(r.ahorroNeto,277143);
 });
-test('un traspaso ordinario anterior al cobro extra no reduce su reserva',()=>{
+test('traspaso ordinario anterior y extra cobrada: no se descuenta la extra sin traspasarla',()=>{
  const d=ejemploExtra(),f=d.vista_resumen_mensual.at(-1),p=d.vista_control_mensual.at(-1);
  f.ingresos_reales=2771.43;f.ingresos_pendientes=2500.60;p.importe_real=2771.43;p.pendiente_previsto=0;
  d.movimientos.push({fecha:'2030-06-01',tipo:'traspaso',id_cuenta:'p',id_cuenta_destino:'a',importe:300},{fecha:'2030-06-02',tipo:'ingreso',id_partida:'extra',id_cuenta:'p',importe:2771.43});
- assert.equal(resumenMes(d,mesJunio,'2030-06-02').reservaAhorro,277143);
+ const r=resumenMes(d,mesJunio,'2030-06-02');
+ assert.equal(r.salidasRegistradas,30000);
+ assert.equal(r.salidasTotales,180000);
 });
 
 test('inicio: ahorro real no sube por proyecciones ni por cambiar de mes',()=>{
@@ -173,4 +174,25 @@ test('inicio: ingresos positivos, gastos con signo menos, retirada negativa y re
  assert.ok(sinGastos.includes('Total gastos</span><strong class="">'+euro(0)));
  assert.ok(sinGastos.includes('Real registrado:</span><span class="">'+euro(0)));
  assert.ok(sinGastos.includes('Resultado del mes</span><strong class="positive">'+euro(250060)));
+});
+
+test('un mes con paga extra y bonus: ambos se suman íntegros al saldo anterior cerrado',()=>{
+ const d=ejemploExtra(),f=d.vista_resumen_mensual.at(-1),bonus=2350.36;
+ f.ingresos_previstos+=bonus;f.ingresos_pendientes+=bonus;
+ d.vista_control_mensual.push({mes:mesJunio,id_partida:'bonus',partida:'Bonus',tipo:'ingreso',grupo:'Ingresos para ahorro',importe_previsto:bonus,importe_real:0,pendiente_previsto:bonus});
+ d.vista_resumen_mensual.push({mes:'2030-05-01',cerrado:true,saldo_pagos:200});
+ const r=resumenMes(d,mesJunio,ahoraEnero);
+ assert.equal(r.pagosPrevistos,782239);assert.equal(r.entradasTotales,762239);
+ assert.equal(r.dineroLibre,632239);assert.equal(r.salidasTotales,150000);
+});
+test('paga extra ya cobrada y no traspasada: permanece en el saldo de pagos',()=>{
+ const d=ejemploExtra(),f=d.vista_resumen_mensual.at(-1),p=d.vista_control_mensual.at(-1);
+ f.ingresos_reales=2771.43;f.ingresos_pendientes=2500.60;f.saldo_pagos=2771.43;p.importe_real=2771.43;p.pendiente_previsto=0;
+ d.movimientos.push({fecha:'2030-06-01',tipo:'ingreso',id_partida:'extra',id_cuenta:'p',importe:2771.43});
+ const previo=resumenMes(d,mesJunio,mesJunio);
+ assert.equal(previo.pagosPrevistos,527203);assert.equal(previo.salidasTotales,150000);assert.equal(previo.aportado,0);
+ d.movimientos.push({fecha:'2030-06-01',tipo:'traspaso',id_cuenta:'p',id_cuenta_destino:'a',importe:2771.43});
+ f.saldo_pagos=0;f.ahorro_neto_real=2771.43;
+ const posterior=resumenMes(d,mesJunio,mesJunio);
+ assert.equal(posterior.pagosPrevistos,250060);assert.equal(posterior.salidasTotales,427143);assert.equal(posterior.aportado,277143);
 });

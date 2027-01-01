@@ -1,7 +1,7 @@
 # Funcionamiento de la app
 
 ## Inicio
-Se muestran saldos registrados por cuenta, gastos pendientes, dinero libre (saldo de pagos o inicio previsto, más ingresos pendientes, menos gastos pendientes y ahorro reservado), presupuestos de disfrute y aportaciones a ahorro. No se reserva un margen mínimo.
+Se muestran saldos registrados por cuenta, gastos pendientes, dinero libre (saldo de pagos o inicio previsto, más ingresos pendientes, menos gastos pendientes), presupuestos de disfrute y aportaciones a ahorro. No se reserva un margen mínimo.
 
 ## Presupuesto
 Cada ejercicio tiene su propio presupuesto base. Los meses de aplicación son explícitos y pueden seleccionarse individualmente. El presupuesto mensual se genera a partir del base, conservando los meses cerrados y, por defecto, los ajustes manuales. Los ingresos y gastos reales se obtienen del histórico de movimientos.
@@ -18,7 +18,7 @@ La proyección usa los gastos previstos y los ingresos presupuestados que faltan
 ## Instalación
 Desde Safari en iPhone, abrir la URL de GitHub Pages, pulsar Compartir y Añadir a pantalla de inicio. Se cachea el código estático; registrar o editar datos necesita conexión.
 
-Los ingresos del grupo editable «Ingresos para ahorro» se reservan al 100% en la previsión. No se crean movimientos ficticios: las aportaciones reales se registran normalmente. Los meses futuros parten de los ingresos destinados a pagos de ese mes (más el saldo de pagos real anterior, si está cerrado). En Inicio la cuenta de ahorro siempre muestra el saldo registrado, nunca la proyección; solo cambia al registrar movimientos reales que afectan a dicha cuenta. La evolución y las previsiones de ahorro se consultan exclusivamente en la pestaña Ahorro.
+Todos los ingresos presupuestados, incluidas las pagas extras y el bonus, se suman a la cuenta de pagos prevista de cada mes. Si el mes anterior está cerrado, se añade su saldo de pagos real. El grupo «Ingresos para ahorro» no deduce por adelantado ningún importe: los traspasos solo cuentan como salida de pagos cuando se registran realmente. Durante el mes abierto se parte del saldo real y se añaden solo los ingresos pendientes para no duplicar cobros. En Inicio la cuenta de ahorro siempre muestra el saldo registrado, nunca la proyección; solo cambia al registrar movimientos reales que afectan a dicha cuenta. La evolución y las previsiones de ahorro se consultan exclusivamente en la pestaña Ahorro.
 
 El presupuesto muestra todos los ingresos juntos. Por claridad visual, supermercado y gasolina aparecen con gastos fijos; los demás variables aparecen con gastos extraordinarios. Se conserva la clasificación original para presupuesto, filtros y cuentas de registro. Deuda va justo antes de extraordinarios. El resumen del mes muestra ingresos positivos en verde, gastos con signo menos en rojo (incluidos los registrados), ceros en tono neutro y el resultado en tamaño destacado, verde si es positivo y rojo si es negativo. Las retiradas de ahorro se muestran con signo menos.
 

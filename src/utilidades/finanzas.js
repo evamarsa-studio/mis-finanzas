@@ -19,35 +19,26 @@ export function resumenMes(datos,mes,ahora=today()){
  const ingresosReales=cent(fila?.ingresos_reales),gastosReales=cent(fila?.gastos_reales);
  const ejercicio=datos.ejercicios.find(e=>e.anio===Number(mes.slice(0,4)));
  const saldoPagos=cent(fila?.saldo_pagos), gastosPendientes=cent(fila?.gastos_pendientes),ingresosPendientes=cent(fila?.ingresos_pendientes);
- // Los ingresos destinados a ahorro se identifican por su grupo editable.
+ // Una paga o bonus se mantiene en pagos hasta que exista una salida registrada.
+ // Si se cobra directamente en ahorro, se refleja como una aportación real.
  const idsAhorro=new Set(partidas.filter(p=>p.tipo==='ingreso'&&p.grupo==='Ingresos para ahorro').map(p=>p.id_partida));
- const extrasPendientes=partidas.filter(p=>idsAhorro.has(p.id_partida)).reduce((s,p)=>s+p.restante,0);
  const extrasDirectos=sum(m=>m.tipo==='ingreso'&&idsAhorro.has(m.id_partida)&&tipos.get(m.id_cuenta)==='ahorro');
- // Aplica las transferencias posteriores a cada cobro reservado, en orden real.
- // Un traspaso ordinario anterior a la paga extra no consume su reserva.
- const ordenados=movimientos.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)||String(a.fecha_creacion||'').localeCompare(String(b.fecha_creacion||''))||(a.tipo==='ingreso'?-1:0)-(b.tipo==='ingreso'?-1:0));
- let extraSinTraspasar=0;
- for(const m of ordenados){
-  if(m.tipo==='ingreso'&&idsAhorro.has(m.id_partida)&&tipos.get(m.id_cuenta)!=='ahorro')extraSinTraspasar+=cent(m.importe);
-  if(m.tipo==='traspaso'&&tipos.get(m.id_cuenta_destino)==='ahorro'&&tipos.get(m.id_cuenta)!=='ahorro')extraSinTraspasar=Math.max(0,extraSinTraspasar-cent(m.importe));
- }
- const reservaCobrada=fila?.cerrado?0:extraSinTraspasar;
- const reservaAhorro=fila?.cerrado?0:extrasPendientes+reservaCobrada;
  const entradasRegistradas=ingresosReales+desdeAhorro,salidasRegistradas=gastosReales+haciaAhorro+extrasDirectos;
  const anterior=datos.vista_resumen_mensual.find(x=>x.mes===shiftMonth(mes,-1));
  // Un mes futuro empieza con sus propios ingresos previstos. Solo se añade
  // el saldo de pagos que quedó realmente al cerrar el mes anterior.
  const saldoInicioPrevisto=futuro?(anterior?.cerrado?cent(anterior.saldo_pagos):0):saldoPagos;
- const pagosPrevistos=saldoInicioPrevisto+ingresosPendientes-reservaAhorro;
+ const ingresosPrevistos=cent(fila?.ingresos_previstos);
+ const pagosPrevistos=saldoInicioPrevisto+(futuro?ingresosPrevistos:ingresosPendientes);
  const dineroLibre=pagosPrevistos-gastosPendientes;
- const disponibleRegistrado=saldoPagos-gastosPendientes-reservaCobrada;
+ const disponibleRegistrado=saldoPagos-gastosPendientes;
  return {mes,ejercicio,cuentas,partidas,movimientos,cerrado:!!fila?.cerrado,
   objetivo:cent(fila?.objetivo_traspaso_mensual),saldoPagos,saldoAhorro:cent(fila?.saldo_ahorro),
-  ingresosPrevistos:cent(fila?.ingresos_previstos),gastosPrevistos:cent(fila?.gastos_previstos),
+  ingresosPrevistos,gastosPrevistos:cent(fila?.gastos_previstos),
   ingresosReales,gastosReales,entradasRegistradas,salidasRegistradas,desdeAhorro,haciaAhorro,
-  entradasTotales:entradasRegistradas+ingresosPendientes,salidasTotales:salidasRegistradas+gastosPendientes+reservaAhorro,
+  entradasTotales:entradasRegistradas+ingresosPendientes,salidasTotales:salidasRegistradas+gastosPendientes,
   gastosPendientes,ingresosPendientes,
-  dineroLibre,disponibleRegistrado,pagosPrevistos,reservaAhorro,extrasDirectos,futuro,ahorroNeto:cent(fila?.ahorro_neto_real),aportado,retirado};
+  dineroLibre,disponibleRegistrado,pagosPrevistos,extrasDirectos,futuro,ahorroNeto:cent(fila?.ahorro_neto_real),aportado,retirado};
 }
 export function anual(datos,anio,ahora=today()){
  const mesInicial=anio+'-01-01',base=datos.vista_saldos_mensuales.filter(c=>c.mes===mesInicial);
