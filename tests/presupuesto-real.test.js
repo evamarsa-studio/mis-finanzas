@@ -211,7 +211,7 @@ test('resultado: las tres cifras principales son los totales estimados, sin mezc
 });
 
 test('el selector de mes y las tres tarjetas comparten una cabecera exclusiva de presupuesto',()=>{
- const selector='<div class="monthbar"><select id="selector-mes"><option>Enero de 2030</option></select></div>';
+ const selector='<div class="monthbar"><select id="selector-mes"><option>Enero 2030</option></select></div>';
  const html=vistaPresupuesto(r,'todo',null,cuentas,null,null,'','todos',selector);
  const cabecera=html.split('<section class="presupuesto-cabecera"')[1].split('</section>')[0];
  assert.ok(cabecera.includes(selector));

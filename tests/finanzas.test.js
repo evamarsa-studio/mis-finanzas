@@ -35,7 +35,7 @@ test('importe sugerido: resta lo gastado y excluye extraordinarios',()=>{
  assert.equal(importeSugerido({grupo:'Extraordinarios',pendiente_previsto:'50.00'}),'');
  assert.equal(importeSugerido({grupo:'Fijos',pendiente_previsto:0}),'');
 });
-test('mes con capitalización española',()=>assert.equal(monthName(mes),'Enero de 2030'));
+test('mes y año sin preposición en todas las vistas',()=>{assert.equal(monthName(mes),'Enero 2030');assert.equal(monthName('2030-02-01'),'Febrero 2030');assert.equal(monthName('2030-12-01'),'Diciembre 2030');});
 test('el saldo real no modifica el plan y el futuro no muestra desviación ficticia',()=>{
  const d=structuredClone(datos),a=anual(d,'2030','2030-01-15');
  d.vista_resumen_mensual[0].ahorro_neto_real=-40;
@@ -273,7 +273,7 @@ test('la aportación prevista suma objetivo habitual y extras destinadas al ahor
 
 test('inicio: selector y cuentas de banco agrupados sin cambiar sus colores ni unir el dinero libre',()=>{
  const r=resumenMes(datos,mes,mes);
- const selector='<div class="monthbar"><select id="selector-mes"><option>Enero de 2030</option></select></div>';
+ const selector='<div class="monthbar"><select id="selector-mes"><option>Enero 2030</option></select></div>';
  const html=vistaInicio(r,selector);
  const cabecera=html.split('<section class="inicio-cabecera"')[1].split('</section>')[0];
  assert.ok(cabecera.includes(selector));
