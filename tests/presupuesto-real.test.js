@@ -93,3 +93,15 @@ test('monedas añade un pago, lápiz corrige uno existente sin duplicarlo',()=>{
  assert.equal(prepararReal(rr,pp,cuentas,null,fechaActual,'lapiz').importe,80);
  assert.equal(datosReal(rr,pp,cuentas,null,{importe:76,cuenta:'p',fecha:mov.fecha},fechaActual,'lapiz').id,'recibo');
 });
+
+test('presupuesto: orden visual con ingresos juntos, gastos fijos, disfrute, deuda y extraordinarios',()=>{
+ const make=(partida,tipo,grupo)=>({...p,id_partida:partida,partida,tipo,grupo});
+ const partidas=[make('Alquiler','gasto','Fijos'),make('Vaper','gasto','Variables'),make('Supermercado','gasto','Variables'),make('Gasolina','gasto','Variables'),make('Ocio','gasto','Disfrute'),make('Visa','gasto','Deuda'),make('Otros gastos','gasto','Variables'),make('Nómina','ingreso','Ingresos'),make('Paga extra','ingreso','Ingresos para ahorro'),make('Bonus','ingreso','Ingresos para ahorro'),make('Otros ingresos','ingreso','Ingresos'),make('Veterinario','gasto','Extraordinarios')];
+ const html=vistaPresupuesto({...r,partidas},'todo',null,cuentas);
+ const tarjetas=[...html.matchAll(/<h3 class="group-title">([^<]+)<\/h3>(.*?)<\/article>/g)];
+ assert.deepEqual(tarjetas.map(t=>t[1]),['Ingresos','Gastos fijos','Disfrute','Deuda','Gastos extraordinarios']);
+ for(const nombre of ['Nómina','Paga extra','Bonus','Otros ingresos'])assert.ok(tarjetas[0][2].includes(nombre));
+ for(const nombre of ['Alquiler','Supermercado','Gasolina'])assert.ok(tarjetas[1][2].includes(nombre));
+ for(const nombre of ['Vaper','Otros gastos','Veterinario'])assert.ok(tarjetas[4][2].includes(nombre));
+ assert.equal((html.match(/class="budget-icon coin-btn"/g)||[]).length,partidas.length);
+});
