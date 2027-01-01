@@ -19,4 +19,7 @@
 
 /* Importes informativos neutros; resultados positivos destacados y negativos en rojo. */
 .resumen-total strong:not(.positive):not(.negative),.ahorro-destacado strong:not(.positive):not(.negative){color:var(--ink)}
-.resumen-total.resultado{padding-top:2px}.resumen-total.resultado strong{font-size:clamp(23px,6vw,32px)}
+.resumen-detalles .resumen-detalle{padding:5px 0 9px}.resumen-detalles .resumen-detalle+.resumen-detalle{border-top:1px solid var(--line);padding-top:9px}
+.resumen-detalles .resumen-total{font-size:13px;font-weight:650;margin:3px 0}.resumen-detalles .resumen-total strong{font-size:clamp(15px,4.2vw,18px);letter-spacing:-.25px}
+.resumen-real{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}.resumen-real span:last-child{font-weight:550;white-space:nowrap}
+.resumen-total.resultado{margin-top:11px;padding-top:14px;border-top:1px solid var(--line);font-size:15px;font-weight:750}.resumen-total.resultado strong{font-size:clamp(26px,7vw,36px);letter-spacing:-.8px}

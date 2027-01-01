@@ -145,18 +145,24 @@ test('inicio: ahorro real no sube por proyecciones ni por cambiar de mes',()=>{
  assert.equal(resumenMes(d,mesJunio,ahoraEnero).cuentas.find(c=>c.tipo==='ahorro').saldo,1630000);
 });
 
-test('inicio: importes informativos neutros, retirada negativa y resultados por signo',()=>{
- const r={...resumenMes(datos,mes),objetivo:30000,aportado:0,retirado:60000,ahorroNeto:-60000,entradasTotales:250060,salidasTotales:260000};
+test('inicio: ingresos positivos, gastos con signo menos, retirada negativa y resultados por signo',()=>{
+ const r={...resumenMes(datos,mes),objetivo:30000,aportado:0,retirado:60000,ahorroNeto:-60000,entradasTotales:250060,salidasTotales:260000,entradasRegistradas:250060,salidasRegistradas:173250};
  const html=vistaInicio(r);
  assert.ok(html.includes('Objetivo habitual</span><strong class="">'+euro(30000)));
  assert.ok(html.includes('Aportado realmente</span><strong class="">'+euro(0)));
  assert.ok(html.includes('Retirado del ahorro</span><strong class="negative">'+euro(-60000)));
  assert.ok(html.includes('Ahorro neto real</span><strong class="negative">'+euro(-60000)));
- assert.ok(html.includes('Total ingresos</span><strong class="">'+euro(250060)));
- assert.ok(html.includes('Total gastos</span><strong class="">'+euro(260000)));
+ assert.ok(html.includes('Total ingresos</span><strong class="positive">'+euro(250060)));
+ assert.ok(html.includes('Total gastos</span><strong class="negative">'+euro(-260000)));
+ assert.ok(html.includes('Real registrado:</span><span class="negative">'+euro(-173250)));
+ assert.ok(html.includes('Real registrado:</span><span class="positive">'+euro(250060)));
  assert.ok(html.includes('Resultado del mes</span><strong class="negative">'+euro(-9940)));
  const cero=vistaInicio({...r,retirado:0,ahorroNeto:0,salidasTotales:250060});
  assert.ok(cero.includes('Retirado del ahorro</span><strong class="">'+euro(0)));
  assert.ok(cero.includes('Ahorro neto real</span><strong class="">'+euro(0)));
  assert.ok(cero.includes('Resultado del mes</span><strong class="">'+euro(0)));
+ const sinGastos=vistaInicio({...r,salidasTotales:0,salidasRegistradas:0});
+ assert.ok(sinGastos.includes('Total gastos</span><strong class="">'+euro(0)));
+ assert.ok(sinGastos.includes('Real registrado:</span><span class="">'+euro(0)));
+ assert.ok(sinGastos.includes('Resultado del mes</span><strong class="positive">'+euro(250060)));
 });
