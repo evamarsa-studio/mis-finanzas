@@ -4,6 +4,7 @@ import {resumenMes,anual,importeSugerido} from '../src/utilidades/finanzas.js';
 import {cent,shiftMonth,monthOf,esc,monthName,euro,signed} from '../src/utilidades/formato.js';
 import {vistaInicio} from '../src/modulos/inicio/vista.js';
 import {vistaPresupuesto} from '../src/modulos/presupuesto/vista.js';
+import {vistaConfiguracion} from '../src/modulos/configuracion/vista.js';
 const mes='2030-01-01';
 const datos={ejercicios:[{anio:2030,fecha_inicio:mes}],cuentas:[{id:'p',tipo:'pagos'},{id:'a',tipo:'ahorro'}],
  vista_saldos_mensuales:[{mes,id_cuenta:'p',tipo:'pagos',saldo_inicio:10,saldo_registrado:450},{mes,id_cuenta:'a',tipo:'ahorro',saldo_inicio:1000,saldo_registrado:1100}],
@@ -29,10 +30,10 @@ test('retiradas y aportaciones se distinguen sin duplicar movimientos',()=>{
  assert.equal(r.entradasRegistradas,70000);assert.equal(r.salidasRegistradas,17500);
 });
 
-test('importe sugerido: resta lo gastado y excluye extraordinarios',()=>{
+test('importe sugerido: resta lo gastado, también en extraordinarios presupuestados',()=>{
  assert.equal(importeSugerido({grupo:'Fijos',pendiente_previsto:'88.20'}),88.2);
  assert.equal(importeSugerido({grupo:'Variables',pendiente_previsto:'90.00'}),90);
- assert.equal(importeSugerido({grupo:'Extraordinarios',pendiente_previsto:'50.00'}),'');
+ assert.equal(importeSugerido({grupo:'Extraordinarios',pendiente_previsto:'50.00'}),50);
  assert.equal(importeSugerido({grupo:'Fijos',pendiente_previsto:0}),'');
 });
 test('mes y año sin preposición en todas las vistas',()=>{assert.equal(monthName(mes),'Enero 2030');assert.equal(monthName('2030-02-01'),'Febrero 2030');assert.equal(monthName('2030-12-01'),'Diciembre 2030');});
@@ -282,4 +283,64 @@ test('inicio: selector y cuentas de banco agrupados sin cambiar sus colores ni u
  assert.doesNotMatch(cabecera,/Dinero libre del mes/);
  assert.match(html,/card hero/);
  assert.equal((html.match(/id="selector-mes"/g)||[]).length,1);
+});
+
+test('editar ahorro de un mes futuro no cambia el objetivo habitual, los saldos ni los demás meses',()=>{
+ const d=ejemploExtra();d.vista_resumen_mensual.at(-1).objetivo_traspaso_mensual=300;
+ const original=resumenMes(d,mesJunio,ahoraEnero),enero=resumenMes(d,ahoraEnero,ahoraEnero);
+ d.presupuesto_traspasos_mensual=[{mes:mesJunio,tipo:'ahorro',importe_previsto:500}];
+ const ajuste=resumenMes(d,mesJunio,ahoraEnero),otro=resumenMes(d,ahoraEnero,ahoraEnero);
+ assert.equal(ajuste.objetivoAhorroMes,50000);assert.equal(ajuste.objetivoAhorroBase,307143);
+ assert.equal(ajuste.objetivo,30000);assert.equal(ajuste.ahorroAjustado,true);assert.equal(ajuste.aportado,0);
+ assert.equal(ajuste.pagosPrevistos,original.pagosPrevistos);assert.equal(ajuste.saldoAhorro,original.saldoAhorro);
+ assert.equal(otro.objetivoAhorroMes,enero.objetivoAhorroMes);
+ const html=vistaPresupuesto(ajuste,'todo',{direccionTraspaso:'ahorro',modo:'lapiz'});
+ assert.match(html,/data-action="nuevo-traspaso" data-direccion="ahorro" disabled/);
+ assert.doesNotMatch(html,/data-action="editar-traspaso" data-direccion="ahorro" disabled/);
+ assert.match(html,/data-previsto-traspaso-form/);assert.match(html,/name="importe" value="500"/);
+ assert.match(html,/Restaurar previsto habitual/);assert.doesNotMatch(html,/Registrar traspaso real/);
+ assert.match(vistaInicio(ajuste),/Objetivo de este mes/);
+ d.presupuesto_traspasos_mensual[0].importe_previsto=0;
+ assert.equal(resumenMes(d,mesJunio,ahoraEnero).objetivoAhorroMes,0);
+ d.presupuesto_traspasos_mensual=[];
+ assert.equal(resumenMes(d,mesJunio,ahoraEnero).objetivoAhorroMes,original.objetivoAhorroMes);
+});
+test('un traspaso de entrada previsto anticipa liquidez sin crear saldo real ni ingreso patrimonial',()=>{
+ const d=structuredClone(datos),original=resumenMes(d,mes,mes);
+ d.presupuesto_traspasos_mensual=[{mes,tipo:'entrada',importe_previsto:100}];
+ const r=resumenMes(d,mes,mes);
+ assert.equal(r.traspasoEntradaPendiente,10000);assert.equal(r.ingresosPresupuesto,original.ingresosPrevistos+10000);
+ assert.equal(r.entradasTotales,original.entradasTotales+10000);assert.equal(r.entradasRegistradas,original.entradasRegistradas);
+ assert.equal(r.saldoPagos,original.saldoPagos);assert.equal(r.saldoAhorro,original.saldoAhorro);
+ assert.equal(anual(d,'2030',mes)[0].proyeccion,anual(datos,'2030',mes)[0].proyeccion);
+ assert.match(vistaPresupuesto(r,'pendientes'),/Traspaso entre cuentas/);
+ const html=vistaPresupuesto(r,'todo',{direccionTraspaso:'entrada',modo:'lapiz'});
+ assert.match(html,/data-previsto-traspaso-form/);assert.match(html,/Registrar traspaso real/);
+});
+
+test('configuración: objetivo habitual y ajustes de ahorro mensuales están disponibles sin duplicarlos',()=>{
+ const d=structuredClone(datos);
+ d.ejercicios[0].objetivo_traspaso_mensual=80;
+ d.partidas=[{id:'vet',nombre:'Veterinario Lucy',grupo:'Extraordinarios',tipo:'gasto',activa:true,orden:1}];
+ d.presupuesto_base=[{ejercicio:2030,id_partida:'vet',importe_previsto:0,meses:[],activa:true}];
+ d.vista_control_mensual.push({mes,id_partida:'vet',partida:'Veterinario Lucy',tipo:'gasto',grupo:'Extraordinarios',activa_maestro:true,activa_ejercicio:true,importe_previsto:0,orden:1});
+ d.presupuesto_traspasos_mensual=[{mes,tipo:'ahorro',importe_previsto:500}];
+ const r=resumenMes(d,mes,mes);
+ const base=vistaConfiguracion(d,r,'base',2030,1),mensual=vistaConfiguracion(d,r,'mensual',2030,1);
+ assert.match(base,/Objetivo habitual de ahorro/);assert.match(base,/data-action="editar-objetivo-ahorro" data-year="2030"/);
+ assert.match(base,/data-action="editar-base" data-id="vet"/);
+ assert.match(mensual,/data-action="editar-mes" data-id="vet"/);
+ assert.match(mensual,/Aportación al ahorro/);assert.match(mensual,/data-action="editar-prevision-traspaso" data-direccion="ahorro"/);
+ assert.ok(mensual.includes(euro(50000)));
+});
+test('el ahorro histórico conserva el saldo al mes y el siguiente arrastra solo el real',()=>{
+ const d=structuredClone(datos),febrero='2030-02-01',marzo='2030-03-01';
+ d.vista_resumen_mensual[0]={...d.vista_resumen_mensual[0],cerrado:true,saldo_pagos:50,saldo_ahorro:16100};
+ d.vista_saldos_mensuales=[{mes,id_cuenta:'p',tipo:'pagos',saldo_inicio:0,saldo_registrado:50},{mes,id_cuenta:'a',tipo:'ahorro',saldo_inicio:16000,saldo_registrado:16100},{mes:febrero,id_cuenta:'a',tipo:'ahorro',saldo_inicio:16100,saldo_registrado:16200},{mes:febrero,id_cuenta:'p',tipo:'pagos',saldo_inicio:50,saldo_registrado:40},{mes:marzo,id_cuenta:'a',tipo:'ahorro',saldo_inicio:16200,saldo_registrado:16200}];
+ d.vista_resumen_mensual.push({mes:febrero,saldo_pagos:40,saldo_ahorro:16200,ingresos_previstos:2500.60,ingresos_pendientes:0});
+ d.vista_saldos_cuentas=[{id:'a',tipo:'ahorro',saldo_actual:16200}];
+ assert.equal(resumenMes(d,febrero,mes).pagosPrevistos,255060);
+ assert.equal(resumenMes(d,mes,febrero).cuentas.find(c=>c.tipo==='ahorro').saldo,1610000);
+ assert.equal(resumenMes(d,febrero,febrero).cuentas.find(c=>c.tipo==='ahorro').saldo,1620000);
+ assert.equal(resumenMes(d,marzo,febrero).cuentas.find(c=>c.tipo==='ahorro').saldo,1620000);
 });

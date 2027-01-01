@@ -27,7 +27,7 @@ export function filasPresupuesto(r,filtro,busqueda='',categoria='todos'){
 export const mostrarAhorro=(r,filtro,busqueda='',categoria='todos')=>
  (filtro==='todo'||filtro==='pendientes'&&!r.cerrado&&(r.objetivoAhorroMes??r.objetivo??0)>(r.aportado||0))&&
  coincidePartida({partida:'Aportación al ahorro',grupo:'Ahorro del mes',tipo:'ahorro'},busqueda,categoria);
-export const mostrarTraspaso=(filtro,busqueda='',categoria='todos')=>filtro==='todo'&&coincidePartida({partida:'Traspaso entre cuentas',grupo:'Ingresos',tipo:'ingreso'},busqueda,categoria);
+export const mostrarTraspaso=(filtro,busqueda='',categoria='todos',r={})=>(filtro==='todo'||filtro==='pendientes'&&!r.cerrado&&r.traspasoEntradaPendiente>0)&&coincidePartida({partida:'Traspaso entre cuentas',grupo:'Ingresos',tipo:'ingreso'},busqueda,categoria);
 export function moverPartida(ids,id,direccion){
  const i=ids.indexOf(id),j=i+direccion;
  if(i<0||![-1,1].includes(direccion)||j<0||j>=ids.length)return ids.slice();

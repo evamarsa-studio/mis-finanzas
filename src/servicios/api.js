@@ -26,7 +26,7 @@ export async function api(table,{method='GET',query='',body,prefer}={}){
 // Carga de tablas y vistas con paginación determinista.
 const consultas={
  cuentas:'id.asc',partidas:'orden.asc,id.asc',ejercicios:'anio.asc',
- presupuesto_base:'ejercicio.asc,id_partida.asc',presupuesto_mensual:'mes.asc,id_partida.asc',
+ presupuesto_base:'ejercicio.asc,id_partida.asc',presupuesto_mensual:'mes.asc,id_partida.asc',presupuesto_traspasos_mensual:'mes.asc,tipo.asc',
  movimientos:'fecha.asc,id.asc',cierres_mensuales:'mes.asc',
  vista_control_mensual:'mes.asc,id_partida.asc',vista_resumen_mensual:'mes.asc',
  vista_saldos_mensuales:'mes.asc,id_cuenta.asc',vista_saldos_cuentas:'id.asc'

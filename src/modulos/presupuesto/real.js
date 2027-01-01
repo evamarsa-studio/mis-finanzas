@@ -40,8 +40,7 @@ export function editorReal(r,partida,cuentas,idMovimiento,modo='editar'){
 
 // El lápiz permite modificar el previsto y corregir el real por separado, sin alterar un dato al guardar el otro.
 export function editorLapiz(r,p,cuentas,idMovimiento){
- const extra=p.grupo==='Extraordinarios';
- const previsto=extra?'<div class="muted small">Previsto: '+euro(p.previsto)+' · Extraordinarios sin presupuesto.</div>':
+ const previsto=
  '<form data-previsto-form data-id="'+esc(p.id_partida)+'" data-month="'+esc(r.mes)+'" class="previsto-editor"><label>Importe previsto (€)<input type="number" inputmode="decimal" min="0" step="0.01" name="importe" value="'+esc(p.previsto/100)+'" required></label><button type="submit" class="secondary">Guardar previsto</button><p class="form-error" aria-live="polite"></p></form>';
  const realEditable=r.mes<=monthOf(today());
  return '<div class="lapiz-editor"><div class="real-editor-title"><strong>Editar partida</strong><button type="button" class="text" data-action="cancelar-real" aria-label="Cerrar editor">✕</button></div>'+previsto+(realEditable?editorReal(r,p,cuentas,idMovimiento,'lapiz'):'')+'</div>';

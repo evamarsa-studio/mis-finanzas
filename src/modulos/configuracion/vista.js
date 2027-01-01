@@ -1,4 +1,5 @@
 import {euro,cent,esc} from '../../utilidades/formato.js';
+import {resumenMes} from '../../utilidades/finanzas.js';
 // Dos bloques iguales en los presupuestos mensual y base.
 export function bloquesPresupuesto(partidas,renderFila){
  return [['ingreso','Ingresos'],['gasto','Gastos']].map(([tipo,titulo])=>{
@@ -22,17 +23,21 @@ export function vistaConfiguracion(datos,r,seccion,ejercicioConfig,mesConfig){
  const selectorMes='<label class="config-year">Mes<select id="mes-config">'+meses.map((n,i)=>'<option value="'+(i+1)+'" '+(i+1===numero?'selected':'')+'>'+n+'</option>').join('')+'</select></label>';
  const cerrado=datos.vista_resumen_mensual.find(x=>x.mes===mes)?.cerrado;
  const partidas=datos.vista_control_mensual.filter(p=>p.mes===mes&&(p.activa_maestro&&p.activa_ejercicio||Number(p.importe_previsto)>0)).sort((a,b)=>a.orden-b.orden);
- const fila=p=>'<div class="tx-line"><div><div class="tx-title">'+esc(p.partida)+'</div><small>'+esc(p.grupo)+'</small></div><div class="tx-right">'+euro(cent(p.importe_previsto))+(p.grupo==='Extraordinarios'?'<small>Sin presupuesto</small>':'<button data-action="editar-mes" data-id="'+esc(p.id_partida)+'" data-month="'+esc(mes)+'" '+(cerrado?'disabled':'')+'>Editar</button>')+'</div></div>';
- return cab+selector+selectorMes+bloquesPresupuesto(partidas,fila)+'<button class="secondary wide" data-action="config" data-section="base">Ir al presupuesto base</button>';
+ const fila=p=>'<div class="tx-line"><div><div class="tx-title">'+esc(p.partida)+'</div><small>'+esc(p.grupo)+'</small></div><div class="tx-right">'+euro(cent(p.importe_previsto))+'<button data-action="editar-mes" data-id="'+esc(p.id_partida)+'" data-month="'+esc(mes)+'" '+(cerrado?'disabled':'')+'>Editar</button>'+'</div></div>';
+ const resumen=resumenMes(datos,mes);
+ const traspaso=(titulo,tipo,importe,ajustado)=>'<div class="tx-line"><div><div class="tx-title">'+titulo+'</div><small>'+(ajustado?'Ajustado para este mes':'Previsión habitual')+'</small></div><div class="tx-right">'+euro(importe)+'<button data-action="editar-prevision-traspaso" data-direccion="'+tipo+'" data-month="'+esc(mes)+'" '+(cerrado?'disabled':'')+'>Editar</button></div></div>';
+ return cab+selector+selectorMes+bloquesPresupuesto(partidas,fila)+'<h3 class="section presupuesto-tipo">Traspasos y ahorro</h3><article class="card compact">'+traspaso('Traspaso entre cuentas','entrada',resumen.traspasoEntradaPrevisto,resumen.entradaAjustada)+traspaso('Aportación al ahorro','ahorro',resumen.objetivoAhorroMes,resumen.ahorroAjustado)+'</article><button class="secondary wide" data-action="config" data-section="base">Ir al presupuesto base</button>';
  }
  if(seccion==='base'){
  const partidas=datos.partidas.filter(p=>p.activa||datos.presupuesto_base.some(b=>b.ejercicio===anio&&b.id_partida===p.id)).sort((a,b)=>a.orden-b.orden);
  const fila=p=>{
  const b=datos.presupuesto_base.find(x=>x.ejercicio===anio&&x.id_partida===p.id);
  const calendario=b?.meses?.length===12?'Todos los meses':b?.meses?.length?b.meses.map(m=>meses[m-1]).join(' · '):'Sin programación';
- return '<div class="tx-line"><div><div class="tx-title">'+esc(p.nombre)+'</div><small>'+esc(p.grupo)+' · '+(b?.activa?'Activa este ejercicio':'No activa')+'</small><small>'+esc(calendario)+'</small></div><div class="tx-right">'+euro(cent(b?.importe_previsto))+(p.grupo==='Extraordinarios'?'<small>Sin presupuesto</small>':'<button data-action="editar-base" data-id="'+p.id+'">Editar</button>')+'</div></div>';
+ return '<div class="tx-line"><div><div class="tx-title">'+esc(p.nombre)+'</div><small>'+esc(p.grupo)+' · '+(b?.activa?'Activa este ejercicio':'No activa')+'</small><small>'+esc(calendario)+'</small></div><div class="tx-right">'+euro(cent(b?.importe_previsto))+'<button data-action="editar-base" data-id="'+p.id+'">Editar</button>'+'</div></div>';
  };
- return cab+selector+bloquesPresupuesto(partidas,fila)+'<button class="secondary wide" data-action="editar-partida">＋ Crear partida</button>';
+ const ejercicio=datos.ejercicios.find(e=>e.anio===anio);
+ const ahorro='<h3 class="section presupuesto-tipo">Ahorro</h3><article class="card compact"><div class="tx-line"><div><div class="tx-title">Objetivo habitual de ahorro</div><small>Importe por mes · '+anio+'</small></div><div class="tx-right">'+euro(cent(ejercicio?.objetivo_traspaso_mensual))+'<button data-action="editar-objetivo-ahorro" data-year="'+anio+'" '+(ejercicio?.estado==='cerrado'?'disabled':'')+'>Editar</button></div></div><p class="muted small">Los ingresos destinados al ahorro se suman al objetivo habitual. Puedes cambiar el total en cada mes sin modificar este objetivo.</p></article>';
+ return cab+selector+bloquesPresupuesto(partidas,fila)+ahorro+'<button class="secondary wide" data-action="editar-partida">＋ Crear partida</button>';
  }
  return cab;
 }

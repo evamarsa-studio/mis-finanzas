@@ -38,7 +38,7 @@ test('cerrados, fechas ajenas al mes y cuentas inválidas se rechazan',()=>{
  assert.throws(()=>datosReal(r,p,cuentas,null,{importe:'',cuenta:'p',fecha:fechaActual},fechaActual));
 });
 test('extraordinarios proponen cuenta de ahorro sin importe presupuestado',()=>{
- const e=prepararReal(r,{...p,grupo:'Extraordinarios'},cuentas,null,fechaActual);
+ const e=prepararReal(r,{...p,grupo:'Extraordinarios',previsto:0,restante:0,pendiente_previsto:0},cuentas,null,fechaActual);
  assert.equal(e.cuenta,'a');assert.equal(e.importe,'');
 });
 test('monedas: registra el pago rápidamente, con importe sugerido y sin editar el previsto',()=>{
@@ -218,4 +218,17 @@ test('el selector de mes y las tres tarjetas comparten una cabecera exclusiva de
  for(const titulo of ['Ingresos','Gastos','Resultado'])assert.ok(cabecera.includes('<h3>'+titulo+'</h3>'));
  assert.doesNotMatch(cabecera,/Presupuesto del mes/);
  assert.equal((html.match(/id="selector-mes"/g)||[]).length,1);
+});
+
+test('extraordinario a cero permite editar el previsto y registrar el real por separado',()=>{
+ const pp={...p,id_partida:'vet',partida:'Veterinario Lucy',grupo:'Extraordinarios',previsto:0,restante:0,pendiente_previsto:0};
+ const rr={...r,partidas:[pp]};
+ const html=vistaPresupuesto(rr,'todo',{idPartida:'vet',modo:'lapiz'},cuentas);
+ assert.match(html,/data-previsto-form data-id="vet"/);
+ assert.match(html,/name="importe" value="0"/);assert.match(html,/Guardar previsto/);assert.match(html,/Guardar real/);
+ assert.doesNotMatch(html,/Extraordinarios sin presupuesto/);
+ const futuro=vistaPresupuesto({...rr,mes:'2099-06-01',futuro:true},'todo',{idPartida:'vet',modo:'lapiz'},cuentas);
+ assert.match(futuro,/data-previsto-form data-id="vet"/);assert.doesNotMatch(futuro,/data-real-form/);
+ const ajustado={...pp,previsto:15000,restante:15000,pendiente_previsto:150};
+ assert.equal(prepararReal(rr,ajustado,cuentas,null,fechaActual,'monedas').importe,150);
 });

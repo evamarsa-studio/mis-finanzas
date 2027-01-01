@@ -1,6 +1,6 @@
 import {cent,monthOf,shiftMonth,today} from './formato.js';
 // Sugerencia para un nuevo tique: no repetir el presupuesto ya consumido.
-export const importeSugerido=fila=>fila&&fila.grupo!=='Extraordinarios'&&Number(fila.pendiente_previsto)>0?Number(fila.pendiente_previsto):'';
+export const importeSugerido=fila=>fila&&Number(fila.pendiente_previsto)>0?Number(fila.pendiente_previsto):'';
 /** Las vistas de Supabase son la fuente del real; todos los cálculos de interfaz usan céntimos. */
 export function resumenMes(datos,mes,ahora=today()){
  const fila=datos.vista_resumen_mensual.find(r=>r.mes===mes);
@@ -33,14 +33,20 @@ export function resumenMes(datos,mes,ahora=today()){
  const retirado=desdeAhorro+sum(m=>m.tipo==='gasto'&&tipos.get(m.id_cuenta)==='ahorro');
  const ingresosReales=cent(fila?.ingresos_reales),gastosReales=cent(fila?.gastos_reales);
  const ejercicio=datos.ejercicios.find(e=>e.anio===Number(mes.slice(0,4)));
- const saldoPagos=cent(fila?.saldo_pagos), gastosPendientes=cent(fila?.gastos_pendientes),ingresosPendientes=cent(fila?.ingresos_pendientes);
+ const saldoPagos=cent(fila?.saldo_pagos), gastosPendientes=cent(fila?.gastos_pendientes),ingresosPendientesExternos=cent(fila?.ingresos_pendientes);
  // Una paga o bonus se mantiene en pagos hasta que exista una salida registrada.
  // Si se cobra directamente en ahorro, se refleja como una aportación real.
  const partidasAhorro=partidas.filter(p=>p.tipo==='ingreso'&&p.grupo==='Ingresos para ahorro');
  const idsAhorro=new Set(partidasAhorro.map(p=>p.id_partida));
  const objetivo=cent(fila?.objetivo_traspaso_mensual);
  const extrasAhorroPrevistos=partidasAhorro.reduce((s,p)=>s+p.previsto,0);
- const objetivoAhorroMes=objetivo+extrasAhorroPrevistos;
+ const ajustes=(datos.presupuesto_traspasos_mensual||[]).filter(p=>p.mes===mes);
+ const ajusteAhorro=ajustes.find(p=>p.tipo==='ahorro'),ajusteEntrada=ajustes.find(p=>p.tipo==='entrada');
+ const objetivoAhorroBase=objetivo+extrasAhorroPrevistos;
+ const objetivoAhorroMes=ajusteAhorro?cent(ajusteAhorro.importe_previsto):objetivoAhorroBase;
+ const traspasoEntradaPrevisto=cent(ajusteEntrada?.importe_previsto);
+ const traspasoEntradaPendiente=fila?.cerrado?0:Math.max(0,traspasoEntradaPrevisto-traspasosEntradaTotal);
+ const ingresosPendientes=ingresosPendientesExternos+traspasoEntradaPendiente;
  const extrasDirectos=sum(m=>m.tipo==='ingreso'&&idsAhorro.has(m.id_partida)&&tipos.get(m.id_cuenta)==='ahorro');
  const entradasRegistradas=ingresosReales+traspasosEntradaTotal,salidasRegistradas=gastosReales+traspasosSalidaTotal+extrasDirectos;
  const anterior=datos.vista_resumen_mensual.find(x=>x.mes===shiftMonth(mes,-1));
@@ -48,15 +54,16 @@ export function resumenMes(datos,mes,ahora=today()){
  // el saldo de pagos que quedó realmente al cerrar el mes anterior.
  const saldoInicioPrevisto=futuro?(anterior?.cerrado?cent(anterior.saldo_pagos):0):saldoPagos;
  const ingresosPrevistos=cent(fila?.ingresos_previstos);
- const pagosPrevistos=saldoInicioPrevisto+(futuro?ingresosPrevistos:ingresosPendientes);
+ const ingresosPresupuesto=ingresosPrevistos+traspasoEntradaPrevisto;
+ const pagosPrevistos=saldoInicioPrevisto+(futuro?ingresosPresupuesto:ingresosPendientes);
  const dineroLibre=pagosPrevistos-gastosPendientes;
  const disponibleRegistrado=saldoPagos-gastosPendientes;
  return {mes,ejercicio,cuentas,partidas,movimientos,cerrado:!!fila?.cerrado,
-  objetivo,objetivoAhorroMes,extrasAhorroPrevistos,saldoPagos,saldoAhorro:cent(fila?.saldo_ahorro),
-  ingresosPrevistos,gastosPrevistos:cent(fila?.gastos_previstos),
+  objetivo,objetivoAhorroBase,objetivoAhorroMes,ahorroAjustado:!!ajusteAhorro,entradaAjustada:!!ajusteEntrada,traspasoEntradaPrevisto,traspasoEntradaPendiente,extrasAhorroPrevistos,saldoPagos,saldoAhorro:cent(fila?.saldo_ahorro),
+  ingresosPrevistos,ingresosPresupuesto,gastosPrevistos:cent(fila?.gastos_previstos),
   ingresosReales,gastosReales,entradasRegistradas,salidasRegistradas,desdeAhorro,haciaAhorro,traspasosEntrada,traspasosSalida,traspasosEntradaTotal,traspasosSalidaTotal,traspasosAhorro,salidasAhorroPagos,traspasos,traspasosPorCuenta,traspasosNetoPagos:traspasosEntradaTotal-traspasosSalidaTotal,saldoInicioPagos,
   entradasTotales:entradasRegistradas+ingresosPendientes,salidasTotales:salidasRegistradas+gastosPendientes,
-  gastosPendientes,ingresosPendientes,
+  gastosPendientes,ingresosPendientes,ingresosPendientesExternos,
   dineroLibre,disponibleRegistrado,pagosPrevistos,extrasDirectos,futuro,ahorroNeto:cent(fila?.ahorro_neto_real),aportado,retirado};
 }
 export function anual(datos,anio,ahora=today()){
@@ -71,7 +78,7 @@ export function anual(datos,anio,ahora=today()){
   const bruto=r.ingresosPrevistos-r.gastosPrevistos,ahorroPrevisto=bruto+efectivoInicial;
   saldoPrevisto+=ahorroPrevisto;efectivoInicial=0;
   if(r.cerrado)proyeccion=r.saldoAhorro;
-  else if(mes<=monthOf(ahora))proyeccion=r.saldoAhorro+r.saldoPagos+r.ingresosPendientes-r.gastosPendientes;
+  else if(mes<=monthOf(ahora))proyeccion=r.saldoAhorro+r.saldoPagos+r.ingresosPendientesExternos-r.gastosPendientes;
   else proyeccion+=bruto;
   // El plan es independiente de los movimientos reales; los meses abiertos muestran la desviación provisional.
   const ahorroReal=r.cerrado||mes<=monthOf(ahora)?r.ahorroNeto:null;

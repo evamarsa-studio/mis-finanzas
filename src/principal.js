@@ -103,10 +103,21 @@ app.addEventListener('click',async e=>{
    estado.ordenEdicion=null;estado.edicionReal=null;forms.movimiento(null,null,btn.dataset.direccion);
   }
   else if(a==='editar-traspaso'){
-   if(r.cerrado||r.futuro)throw new Error('El mes no permite editar traspasos.');
+   if(r.cerrado)throw new Error('Reabre el mes antes de cambiar el presupuesto.');
+   estado.ordenEdicion=null;estado.edicionReal={direccionTraspaso:btn.dataset.direccion,modo:'lapiz'};
+   render();app.querySelector('[data-previsto-traspaso-form] input[name=importe]')?.focus();
+  }
+  else if(a==='editar-traspaso-real'){
+   if(r.cerrado||r.futuro)throw new Error('El mes no permite editar movimientos reales.');
    const direccion=btn.dataset.direccion,movimientos=direccion==='ahorro'?r.traspasosAhorro:r.traspasosEntrada;
-   if(movimientos.length===1)forms.movimiento(null,movimientos[0].id,direccion);
-   else if(movimientos.length>1){estado.filtroMovimientos='traspaso';ir('movimientos');}
+   if(!movimientos.some(m=>m.id===id))throw new Error('No se encontró el movimiento.');
+   forms.movimiento(null,id,direccion);
+  }
+  else if(a==='restaurar-traspaso'){
+   if(r.cerrado)throw new Error('Reabre el mes antes de cambiar el presupuesto.');
+   btn.disabled=true;
+   try{await rpc('ajustar_presupuesto_traspaso_mensual',{p_mes:r.mes,p_tipo:btn.dataset.direccion,p_importe_previsto:null});await actualizar('Previsión habitual restaurada');}
+   catch(err){btn.disabled=false;throw err;}
   }
   else if(a==='nuevo'){estado.ordenEdicion=null;if(r?.cerrado)throw new Error('El mes está cerrado. Reábrelo para anotar movimientos.');forms.movimiento(id);}
   else if(a==='real-partida'||a==='editar-real-tique'){
@@ -120,6 +131,8 @@ app.addEventListener('click',async e=>{
   else if(a==='editar-movimiento')forms.movimiento(null,id);
   else if(a==='editar-mes')forms.presupuestoMensual(id,btn.dataset.month);
   else if(a==='editar-base')forms.presupuestoBase(id);
+  else if(a==='editar-prevision-traspaso')forms.previsionTraspaso(btn.dataset.month,btn.dataset.direccion);
+  else if(a==='editar-objetivo-ahorro')forms.objetivoAhorro(btn.dataset.year);
   else if(a==='editar-cuenta')forms.cuenta(id);
   else if(a==='editar-partida')forms.partida(id);
   else if(a==='editar-ejercicio')forms.ejercicio(btn.dataset.year);
@@ -133,12 +146,24 @@ app.addEventListener('click',async e=>{
 });
 app.addEventListener('submit',async e=>{
  const form=e.target;
+ if(form.matches('[data-previsto-traspaso-form]')){
+  e.preventDefault();const boton=form.querySelector('button[type=submit]'),error=form.querySelector('.form-error');
+  if(boton.disabled)return;boton.disabled=true;error.textContent='';boton.textContent='Guardando…';
+  try{
+   const r=resumenMes(estado.datos,estado.mes),direccion=form.dataset.direccion,raw=String(new FormData(form).get('importe')??'').trim(),importe=Number(raw.replace(',','.'));
+   if(r.cerrado||r.mes!==form.dataset.month||!['ahorro','entrada'].includes(direccion))throw new Error('No se puede modificar este presupuesto.');
+   if(!raw||!Number.isFinite(importe)||importe<0||importe>9999999999.99)throw new Error('Introduce un importe previsto válido.');
+   await rpc('ajustar_presupuesto_traspaso_mensual',{p_mes:r.mes,p_tipo:direccion,p_importe_previsto:Math.round(importe*100)/100});
+   await actualizar('Presupuesto mensual actualizado');
+  }catch(err){error.textContent=err.message||'No se pudo guardar el previsto.';boton.disabled=false;boton.textContent='Guardar previsto';}
+  return;
+ }
  if(form.matches('[data-previsto-form]')){
   e.preventDefault();const boton=form.querySelector('button[type=submit]'),error=form.querySelector('.form-error');
   if(boton.disabled)return;boton.disabled=true;error.textContent='';boton.textContent='Guardando…';
   try{
    const r=resumenMes(estado.datos,estado.mes),p=r.partidas.find(v=>v.id_partida===form.dataset.id),raw=String(new FormData(form).get('importe')??'').trim(),importe=Number(raw.replace(',','.'));
-   if(!p||r.cerrado||r.mes!==form.dataset.month||p.grupo==='Extraordinarios')throw new Error('No se puede modificar este presupuesto.');
+   if(!p||r.cerrado||r.mes!==form.dataset.month)throw new Error('No se puede modificar este presupuesto.');
    if(!raw||!Number.isFinite(importe)||importe<0)throw new Error('Introduce un importe previsto válido.');
    await rpc('ajustar_presupuesto_mensual',{p_ejercicio:Number(r.mes.slice(0,4)),p_mes:Number(r.mes.slice(5,7)),p_id_partida:p.id_partida,p_importe_previsto:Math.round(importe*100)/100});
    await actualizar('Presupuesto mensual actualizado');

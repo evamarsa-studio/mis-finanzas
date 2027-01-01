@@ -35,10 +35,10 @@ export function movimiento(idPartida,idMovimiento,direccionTraspaso=null){
  const destinos=direccionTraspaso==='entrada'?cuentas.filter(c=>c.tipo==='pagos'):direccionTraspaso==='ahorro'?cuentas.filter(c=>c.tipo==='ahorro'):cuentas;
  if(direccionTraspaso&&(!origenes.length||!destinos.length))throw new Error('Necesitas una cuenta de origen y otra de destino.');
  const previsto=datos.vista_control_mensual.find(x=>x.mes===mes&&x.id_partida===idPartida);
- const resumenAhorro=direccionTraspaso==='ahorro'?resumenMes(datos,mes):null;
- const sugerenciaAhorro=resumenAhorro?Math.max(0,resumenAhorro.objetivoAhorroMes-resumenAhorro.aportado)/100:0;
- const importeInicial=v?.importe??(resumenAhorro?sugerenciaAhorro||'':importeSugerido(previsto));
- const contenido=(direccionTraspaso?'<input type="hidden" name="tipo" value="traspaso">':seleccion('tipo','Tipo de movimiento',[['gasto','Gasto'],['ingreso','Ingreso'],['traspaso','Traspaso entre cuentas']],tipo))+money('importe','Importe (€)',importeInicial)+(previsto&&!v&&previsto.grupo!=='Extraordinarios'?'<p class="muted">Previsto este mes: '+euro(cent(previsto.importe_previsto))+' · Pendiente: '+euro(cent(previsto.pendiente_previsto))+'. Puedes cambiar el importe.</p>':'')+
+ const resumenTraspaso=direccionTraspaso?resumenMes(datos,mes):null;
+ const sugerenciaTraspaso=resumenTraspaso?(direccionTraspaso==='ahorro'?Math.max(0,resumenTraspaso.objetivoAhorroMes-resumenTraspaso.aportado):resumenTraspaso.traspasoEntradaPendiente)/100:0;
+ const importeInicial=v?.importe??(resumenTraspaso?sugerenciaTraspaso||'':importeSugerido(previsto));
+ const contenido=(direccionTraspaso?'<input type="hidden" name="tipo" value="traspaso">':seleccion('tipo','Tipo de movimiento',[['gasto','Gasto'],['ingreso','Ingreso'],['traspaso','Traspaso entre cuentas']],tipo))+money('importe','Importe (€)',importeInicial)+(previsto&&!v?'<p class="muted">Previsto este mes: '+euro(cent(previsto.importe_previsto))+' · Pendiente: '+euro(cent(previsto.pendiente_previsto))+'. Puedes cambiar el importe.</p>':'')+
  '<div id="campos-tipo"></div>'+entrada('fecha','Fecha',v?.fecha||fechaParaMes(mes),'type="date" max="'+today()+'" required')+entrada('descripcion','Descripción (opcional)',v?.descripcion||'','maxlength="500" placeholder="Ej. Compra semanal"')+
  '<p class="muted">Un traspaso es solo el registro de una transferencia ya realizada en tu banco, no realiza pagos desde la app.</p>';
  formulario(direccionTraspaso?(v?'Editar traspaso':'Registrar traspaso'):(v?'Editar movimiento':'Nuevo movimiento'),contenido,async(fd)=>{
@@ -67,17 +67,31 @@ export function movimiento(idPartida,idMovimiento,direccionTraspaso=null){
 export function presupuestoMensual(id,mesElegido){
  const {datos}=contexto.estado,mes=mesElegido||contexto.estado.mes;const p=datos.partidas.find(x=>x.id===id),fila=datos.presupuesto_mensual.find(x=>x.id_partida===id&&x.mes===mes),anio=Number(mes.slice(0,4)),m=Number(mes.slice(5,7));
  if(!p)throw new Error('No se encontró la partida.');
- if(p.grupo==='Extraordinarios')throw new Error('Los extraordinarios no tienen presupuesto previsto. Registra el gasto real con +.');
  formulario('Presupuesto · '+p.nombre,money('importe','Importe previsto (€)',fila?.importe_previsto||0)+check('restaurar','Restaurar el importe del presupuesto base',false),async fd=>{
  if(fd.has('restaurar'))await rpc('restaurar_presupuesto_mensual',{p_ejercicio:anio,p_mes:m,p_id_partida:id});
  else await rpc('ajustar_presupuesto_mensual',{p_ejercicio:anio,p_mes:m,p_id_partida:id,p_importe_previsto:monto(fd.get('importe'))});
  return 'Presupuesto mensual actualizado';
  });
 }
+export function previsionTraspaso(mes,direccion){
+ const {datos}=contexto.estado,r=resumenMes(datos,mes);
+ if(r.cerrado||r.ejercicio?.estado==='cerrado')throw new Error('Reabre el mes antes de cambiarlo.');
+ if(!['ahorro','entrada'].includes(direccion))throw new Error('Tipo de traspaso no válido.');
+ const ahorro=direccion==='ahorro',importe=ahorro?r.objetivoAhorroMes:r.traspasoEntradaPrevisto;
+ const habitual=ahorro?r.objetivoAhorroBase:0;
+ formulario((ahorro?'Aportación al ahorro':'Traspaso entre cuentas')+' · '+monthName(mes),
+ money('importe','Importe previsto (€)',importe/100)+check('restaurar','Restaurar previsión habitual ('+euro(habitual)+')',false)+'<p class="muted">Solo cambia el importe previsto de este mes. No registra ningún movimiento real.</p>',
+ async fd=>{await rpc('ajustar_presupuesto_traspaso_mensual',{p_mes:mes,p_tipo:direccion,p_importe_previsto:fd.has('restaurar')?null:monto(fd.get('importe'))});return 'Presupuesto mensual actualizado';});
+}
+export function objetivoAhorro(anio){
+ const e=contexto.estado.datos.ejercicios.find(x=>x.anio===Number(anio));
+ if(!e||e.estado==='cerrado')throw new Error('Ejercicio no disponible para modificar.');
+ formulario('Objetivo habitual de ahorro · '+anio,money('objetivo','Importe mensual (€)',e.objetivo_traspaso_mensual)+'<p class="muted">Se aplica a los meses sin ajuste manual. Los importes mensuales ajustados se conservan.</p>',
+ async fd=>{const guardado=await api('ejercicios',{method:'PATCH',query:'anio=eq.'+e.anio,body:{objetivo_traspaso_mensual:monto(fd.get('objetivo'))},prefer:'return=representation'});if(!guardado?.length)throw new Error('No se guardó el objetivo.');return 'Objetivo habitual actualizado';});
+}
 export function presupuestoBase(id){
  const {datos,ejercicioConfig}=contexto.estado,anio=ejercicioConfig||Number(contexto.estado.mes.slice(0,4)),mes=anio===Number(today().slice(0,4))?monthOf(today()):anio+'-01-01',p=datos.partidas.find(x=>x.id===id),b=datos.presupuesto_base.find(x=>x.ejercicio===anio&&x.id_partida===id);
  if(!p)throw new Error('No se encontró la partida.');
- if(p.grupo==='Extraordinarios')throw new Error('Los extraordinarios no tienen importe previsto.');
  const nombres=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
  const opciones=nombres.map((x,i)=>[i+1,x]);
  formulario('Presupuesto base · '+p.nombre,money('importe','Importe por cargo (€)',b?.importe_previsto||0)+check('activa','Partida activa en '+anio,b?.activa??true)+
