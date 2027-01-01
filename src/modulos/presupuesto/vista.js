@@ -13,14 +13,13 @@ function tarjetaResumen(titulo,previsto,real,pendiente,gasto=false){
  return '<article class="card presupuesto-resumen '+(gasto?'resumen-gastos':'resumen-ingresos')+'"><h3>'+titulo+'</h3>'+fila('Previsto',previsto,true)+fila('Real',real)+fila(gasto?'Pend. de pago':'Pend. de cobro',pendiente)+'</article>';
 }
 function resultadoPrevisto(r){
- const inicial=importeResumen(r.ingresosPrevistos)-importeResumen(r.gastosPrevistos);
- // El plan original no cambia; en meses abiertos también se incorpora lo registrado.
- const actualizado=r.futuro||r.entradasTotales==null||r.salidasTotales==null?inicial:importeResumen(r.entradasTotales)-importeResumen(r.salidasTotales);
- const importe=actualizado,distinto=actualizado!==inicial;
- const color=importe<0?'negative':importe>0?'positive':'';
- const tono=importe<0?'total-negativo':importe>0?'total-positivo':'total-neutro';
- const titulo=r.cerrado?'Real':distinto?'Actualizado':'Previsto';
- return '<article class="card presupuesto-resultado total-destacado '+tono+'" aria-label="Resultado '+titulo.toLowerCase()+' del mes"><h3>Resultado</h3><div class="presupuesto-resumen-linea presupuesto-resumen-principal"><span>'+titulo+'</span><strong class="'+color+'">'+euro(importe)+'</strong></div>'+(distinto?'<div class="presupuesto-resumen-linea"><span title="Presupuesto original, sin traspasos ni ajustes reales">Inicial</span><strong class="'+(inicial<0?'negative':inicial>0?'positive':'')+'">'+euro(inicial)+'</strong></div>':'')+'</article>';
+ const previsto=importeResumen(r.ingresosPrevistos)-importeResumen(r.gastosPrevistos);
+ // Las tres tarjetas comparan el presupuesto original en la fila principal.
+ const real=importeResumen(r.entradasRegistradas??r.ingresosReales)-importeResumen(r.salidasRegistradas??r.gastosReales);
+ const estimado=r.cerrado?real:r.futuro||r.entradasTotales==null||r.salidasTotales==null?previsto:importeResumen(r.entradasTotales)-importeResumen(r.salidasTotales);
+ const tono=previsto<0?'total-negativo':previsto>0?'total-positivo':'total-neutro';
+ const fila=(etiqueta,valor,principal=false)=>'<div class="presupuesto-resumen-linea '+(principal?'presupuesto-resumen-principal':'')+'"><span>'+etiqueta+'</span><strong class="'+(valor<0?'negative':valor>0?'positive':'')+'">'+euro(valor)+'</strong></div>';
+ return '<article class="card presupuesto-resultado total-destacado '+tono+'" aria-label="Resultado previsto del mes"><h3>Resultado</h3>'+fila('Previsto',previsto,true)+fila('Real',real)+fila('Estimado',estimado)+'</article>';
 }
 export function vistaPresupuesto(r,filtro,edicion=null,cuentas=[],ultimoReal=null,ordenEdicion=null,busqueda='',categoria='todos'){
  const filtros=[['todo','Todas'],['pendientes','Pendientes'],['rapido','Registro rápido']];

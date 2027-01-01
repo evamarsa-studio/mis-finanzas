@@ -193,3 +193,13 @@ test('buscador por nombre sin tildes y grupo, incluyendo filas calculadas',()=>{
  const traspaso=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'traspaso','Ingresos');
  assert.match(traspaso,/Traspaso entre cuentas<\/span>/);
 });
+
+test('resultado: encabeza con el previsto, luego real y estimado, sin confundir el efecto de traspasos',()=>{
+ const rr={...r,ingresosPrevistos:260000,gastosPrevistos:318000,entradasRegistradas:320000,salidasRegistradas:173000,entradasTotales:320000,salidasTotales:318000};
+ const html=vistaPresupuesto(rr,'todo',null,cuentas);
+ const resultado=html.split('<h3>Resultado</h3>')[1].split('</article>')[0];
+ assert.ok(resultado.includes('Previsto</span><strong class="negative">'+euro(-58000)));
+ assert.ok(resultado.includes('Real</span><strong class="positive">'+euro(147000)));
+ assert.ok(resultado.includes('Estimado</span><strong class="positive">'+euro(2000)));
+ assert.ok(resultado.indexOf('Previsto')<resultado.indexOf('Real')&&resultado.indexOf('Real')<resultado.indexOf('Estimado'));
+});
