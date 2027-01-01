@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {resumenEjercicio,comparar,estadisticasGastos,seleccionarPeriodo,planAhorro,totalesAhorro} from '../src/modulos/analitica/calculos.js';
+import {resumenEjercicio,comparar,estadisticasGastos,seleccionarPeriodo,planAhorro,totalesAhorro,evolucionAhorro,distribucionGastos} from '../src/modulos/analitica/calculos.js';
 import {vistaAnalitica} from '../src/modulos/analitica/vista.js';
 const mes='2027-01-01',feb='2027-02-01',ahora='2027-01-15';
 const d={
@@ -21,11 +21,11 @@ function fila(m,id,prev,real,n,pend){
 d.vista_control_mensual=[fila(mes,'gas',50,40,2,10),fila(mes,'mec',0,60,1,0),fila(mes,'al',100,100,1,0),fila(mes,'nom',2500,2500,1,0),fila(feb,'gas',50,0,0,50),fila(feb,'al',100,0,0,100)];
 test('comparativa anual: futuro suma al presupuesto, no a la desviación real',()=>{
  const t=comparar(resumenEjercicio(d,2027,ahora),'gasto');
- assert.equal(t.previsto,1200000);assert.equal(t.real,20000);assert.equal(t.comparable,100000);assert.equal(t.desviacion,80000);
+ assert.equal(t.previsto,1200000);assert.equal(t.real,20000);assert.equal(t.comparable,0);assert.equal(t.desviacion,null);assert.equal(t.cerrados,0);assert.equal(t.filas[0].desviacion,null);
  assert.equal(t.estimado,1205000);assert.equal(t.desviacionEstimada,-5000);
  assert.equal(t.filas[1].real,null);assert.equal(t.filas[1].desviacion,null);
  const ingresos=comparar(resumenEjercicio(d,2027,ahora),'ingreso');
- assert.equal(ingresos.real,250000);assert.equal(ingresos.desviacion,0); // sin los 600 transferidos
+ assert.equal(ingresos.real,250000);assert.equal(ingresos.desviacion,null); // sin los 600 transferidos
 });
 test('mes futuro: real y desviación no existen todavía',()=>{
  const t=comparar(seleccionarPeriodo(resumenEjercicio(d,2027,ahora),'mes',2),'gasto');
@@ -83,4 +83,66 @@ test('un ejercicio futuro enlaza los importes pendientes del año actual sin cre
  x.vista_resumen_mensual.push(...d.vista_resumen_mensual.map(f=>({...f,mes:f.mes.replace('2027','2028'),ahorro_neto_real:0,ingresos_reales:0,gastos_reales:0})));
  const a=planAhorro(x,2028,ahora);
  assert.equal(a.actual,1600000);assert.equal(a.filas[0].saldoPlan,1990000);assert.equal(a.filas[0].real,null);assert.equal(a.proyeccion,2320000);
+});
+test('desviación definitiva: solo se suma la diferencia de meses cerrados, no la parte sin gastar del mes abierto',()=>{
+ const x=structuredClone(d);
+ x.vista_resumen_mensual[0].cerrado=true;
+ x.vista_resumen_mensual[0].gastos_pendientes=0;
+ x.vista_resumen_mensual[0].ingresos_reales=2600;
+ x.vista_resumen_mensual[1].gastos_reales=500;
+ const m=resumenEjercicio(x,2027,'2027-02-15'),t=comparar(m,'gasto');
+ assert.equal(t.previsto,1200000);
+ assert.equal(t.real,70000);
+ assert.equal(t.comparable,100000);assert.equal(t.realCerrado,20000);
+ assert.equal(t.desviacion,80000);assert.equal(t.cerrados,1);
+ assert.equal(t.filas[0].desviacion,80000);
+ assert.equal(t.filas[1].desviacion,null);
+ assert.equal(comparar(m,'ingreso').desviacion,10000);
+});
+test('evolución del ahorro: inicio real, saldo actual y continuación proyectada unidos sin una tercera línea',()=>{
+ const plan=planAhorro(d,2027,ahora),p=evolucionAhorro(plan,ahora);
+ assert.equal(plan.saldoInicial,1660000);
+ assert.deepEqual(p[0],{etiqueta:'Inicio',real:1660000,proyeccion:null});
+ assert.deepEqual(p[1],{etiqueta:'Hoy',real:1600000,proyeccion:1600000});
+ assert.deepEqual(p[2],{etiqueta:'ene',real:null,proyeccion:1630000});
+ assert.equal(p.at(-1).proyeccion,1960000);
+ assert.equal(p.at(-1).real,null);
+});
+test('una aportación real actualiza el saldo inmediatamente sin duplicarse en la proyección',()=>{
+ const x=structuredClone(d);
+ x.movimientos.push({fecha:mes,tipo:'traspaso',id_cuenta:'p',id_cuenta_destino:'a',importe:300});
+ x.vista_saldos_cuentas[0].saldo_actual+=300;
+ x.vista_resumen_mensual[0].saldo_ahorro+=300;
+ x.vista_resumen_mensual[0].ahorro_neto_real+=300;
+ const p=planAhorro(x,2027,ahora);
+ assert.equal(p.actual,1630000);assert.equal(p.proyeccion,1960000);
+ assert.equal(evolucionAhorro(p,ahora)[1].real,1630000);
+});
+test('distribución real y prevista: cada quesito suma su propia métrica y omite ceros',()=>{
+ const m=resumenEjercicio(d,2027,ahora),t=estadisticasGastos(m,{nivel:'subgrupos'});
+ const r=distribucionGastos(t,'real'),p=distribucionGastos(t,'previsto');
+ assert.equal(r.total,20000);assert.equal(p.total,30000);
+ assert.equal(r.categorias.find(c=>c.nombre==='Vehículo').valor,10000);
+ assert.equal(p.categorias.find(c=>c.nombre==='Vehículo').valor,10000);
+ assert.equal(r.categorias.reduce((s,c)=>s+c.porcentajeDistribucion,0),100);
+ assert.ok(Math.abs(p.categorias.reduce((s,c)=>s+c.porcentajeDistribucion,0)-100)<0.00001);
+ const porMes=estadisticasGastos(seleccionarPeriodo(m,'mes',1),{nivel:'partidas'},m);
+ const prev=distribucionGastos(porMes,'previsto');
+ assert.equal(prev.total,15000);assert.ok(!prev.categorias.some(c=>c.nombre==='Taller'));
+});
+test('quesito solo en grupos/subgrupos y valores según periodo; por partidas solo lista',()=>{
+ for(const nivel of ['grupos','subgrupos']){
+  const html=vistaAnalitica(d,{anio:2027,periodo:'mes',mes:1,seccion:'gastos',nivel,metrica:'previsto'});
+  assert.match(html,/class="analitica-quesito"/);
+  assert.match(html,/Presupuesto de gastos · Enero 2027/);assert.doesNotMatch(html,/Desviación|Gasto real registrado/);
+ }
+ const lista=vistaAnalitica(d,{anio:2027,periodo:'mes',mes:1,seccion:'gastos',nivel:'partidas',metrica:'previsto'});
+ assert.doesNotMatch(lista,/class="analitica-quesito"/);
+ assert.match(lista,/analitica-distribucion-fila/);
+ const ahorro=vistaAnalitica(d,{anio:2027,periodo:'anio',seccion:'ahorro'});
+ assert.doesNotMatch(ahorro,/Plan de saldo/);
+ assert.match(ahorro,/Saldo al empezar 2027/);
+ const presupuesto=vistaAnalitica(d,{anio:2027,periodo:'anio',seccion:'comparativa'});
+ assert.match(presupuesto,/Desviación al cierre/);
+ assert.match(presupuesto,/Sin meses cerrados/);
 });

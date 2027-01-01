@@ -49,3 +49,33 @@
 .analitica-barra span{display:block;height:100%;border-radius:12px;background:#477b96}
 .analitica-categoria-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;font-size:10px;color:var(--muted)}
 @media(min-width:660px){.analitica-cabecera{padding:15px}.analitica-card{padding:17px}.analitica-tabs button{font-size:14px}.analitica-filtros{grid-template-columns:repeat(3,minmax(0,1fr))}.analitica-filtros label:last-child{grid-column:auto}.analitica-categoria-meta{font-size:12px}.analitica-metrica>span{font-size:13px}}
+
+/* Lectura simplificada: saldo inicial, trayectoria real y proyección conectadas. */
+.ahorro-inicio{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;padding:4px 1px 9px;border-bottom:1px solid var(--line);color:var(--muted)}
+.ahorro-inicio strong{font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ahorro-inicio.objetivo-anual{border-bottom:0;border-top:1px solid var(--line);margin-top:5px;padding:9px 1px 0}
+.ahorro-inicio.objetivo-anual strong{color:#356784}
+.ahorro-evolucion .chart{margin-top:6px}
+.ahorro-evolucion p{margin:5px 0 0}
+.legend i.legend-line{background:transparent!important;width:16px;height:0;vertical-align:middle;border-top:2px solid;border-radius:0}
+.legend i.legend-dash{border-top-style:dashed}
+.analitica-periodo-titulo{font-size:13px;font-weight:700;margin:0 0 9px;color:var(--ink)}
+.analitica-metrica small{font-size:10px;color:var(--muted);line-height:1.2}
+.analitica-estimacion-detalle{margin-top:9px;border-top:1px solid var(--line);padding-top:7px}
+.analitica-estimacion-detalle summary{cursor:pointer;padding:7px 0;font-size:12px;color:#356784;font-weight:650}
+.analitica-estimacion-detalle p{margin:6px 0 0}
+.analitica-consumo-total{text-align:center;background:#f0f5f8;border-color:#dbe7ee;padding:15px 10px;display:grid;gap:6px}
+.analitica-consumo-total .amount{font-size:clamp(28px,8vw,40px);line-height:1.1;white-space:normal;overflow-wrap:anywhere}
+.analitica-consumo-total small{font-size:11px;color:var(--muted);line-height:1.35}
+.analitica-distribucion{display:grid;gap:8px;align-items:start}
+.analitica-quesito{position:relative;width:min(100%,210px);aspect-ratio:1;margin:0 auto 6px}
+.analitica-quesito svg{width:100%;height:100%;display:block}
+.analitica-quesito-centro{position:absolute;inset:30%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;pointer-events:none}
+.analitica-quesito-centro span{font-size:11px;color:var(--muted)}
+.analitica-quesito-centro strong{font-size:clamp(14px,4vw,16px);font-variant-numeric:tabular-nums;letter-spacing:-.4px;line-height:1.15;text-align:center;max-width:100%;overflow-wrap:anywhere}
+.analitica-color{width:12px;height:12px;border-radius:4px;flex:none;margin-top:3px}
+.analitica-distribucion-fila .analitica-categoria-titulo{align-items:center;gap:7px}
+.analitica-distribucion-fila .analitica-categoria-titulo strong{flex:1}
+.analitica-distribucion-fila .analitica-categoria-meta{margin-top:4px;justify-content:space-between;font-size:11px}
+.con-quesito .analitica-categoria-meta{padding-left:19px}
+@media(min-width:660px){.analitica-distribucion.con-quesito{grid-template-columns:minmax(0,210px) minmax(0,1fr);gap:20px;align-items:center}.analitica-quesito{margin:0 auto}}

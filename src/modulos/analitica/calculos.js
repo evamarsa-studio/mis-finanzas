@@ -1,4 +1,4 @@
-import {cent,monthOf,today} from '../../utilidades/formato.js';
+import {cent,monthOf,today,shortMonth} from '../../utilidades/formato.js';
 import {resumenMes} from '../../utilidades/finanzas.js';
 import {grupoVisual,etiquetaGrupoVisual,claveSubgrupo,nombreSubgrupo} from '../presupuesto/orden.js';
 
@@ -19,13 +19,14 @@ export function seleccionarPeriodo(meses,periodo,mes){
 export function comparar(meses,tipo){
  const gasto=tipo==='gasto',p=gasto?'gastosPrevistos':'ingresosPrevistos',r=gasto?'gastosReales':'ingresosReales',pend=gasto?'gastosPendientes':'ingresosPendientesExternos';
  const signo=gasto?1:-1;
- const observados=meses.filter(m=>m.observable);
+ const observados=meses.filter(m=>m.observable),cerrados=observados.filter(m=>m.cerrado);
  const previsto=sumar(meses,p),real=observados.length?sumar(observados,r):null;
- const comparable=sumar(observados,p);
- // Una previsión para meses futuros no es una desviación registrada.
+ const comparable=sumar(cerrados,p),realCerrado=sumar(cerrados,r);
+ // La desviación definitiva solo existe para meses cerrados. No confundir
+ // gasto aún pendiente con dinero no consumido al cierre.
  const estimado=meses.reduce((s,m)=>s+(m.observable?m[r]+(m.cerrado?0:m[pend]):m[p]),0);
- return {previsto,real,comparable,desviacion:real===null?null:(signo*(comparable-real)||0),estimado,desviacionEstimada:(signo*(previsto-estimado)||0),observados:observados.length,
-  provisional:observados.some(m=>!m.cerrado),filas:meses.map(m=>({mes:m.mes,previsto:m[p],real:m.observable?m[r]:null,desviacion:m.observable?(signo*(m[p]-m[r])||0):null,estimado:m.observable?m[r]+(m.cerrado?0:m[pend]):m[p],cerrado:m.cerrado}))};
+ return {previsto,real,comparable,realCerrado,desviacion:cerrados.length?(signo*(comparable-realCerrado)||0):null,estimado,desviacionEstimada:(signo*(previsto-estimado)||0),observados:observados.length,cerrados:cerrados.length,
+  provisional:observados.some(m=>!m.cerrado),filas:meses.map(m=>({mes:m.mes,previsto:m[p],real:m.observable?m[r]:null,desviacion:m.observable&&m.cerrado?(signo*(m[p]-m[r])||0):null,estimado:m.observable?m[r]+(m.cerrado?0:m[pend]):m[p],cerrado:m.cerrado}))};
 }
 export function filasGastos(meses){
  return meses.flatMap(m=>m.partidas.filter(p=>p.tipo==='gasto'&&(p.previsto||p.real||p.cantidad||p.vigente!==false&&p.activa_maestro&&p.activa_ejercicio)).map(p=>({
@@ -79,7 +80,7 @@ export function planAhorro(datos,anio,ahora=today()){
  const movimientoPrevisto=r=>r.objetivoAhorroMes-previstaRetirada(r);
  const pendiente=r=>Math.max(0,r.objetivoAhorroMes-r.aportado)-Math.max(0,previstaRetirada(r)-r.traspasosEntrada.filter(m=>idsAhorro.has(m.id_cuenta)).reduce((s,m)=>s+cent(m.importe),0));
  const meses=resumenEjercicio(datos,anio,ahora);
- if(!meses.length)return {actual,filas:[],proyeccion:null,unicaFuente};
+ if(!meses.length)return {actual,filas:[],proyeccion:null,unicaFuente,saldoInicial:null,futuro:activo>anioActual};
  let saldoPlan=saldoInicio(meses[0].mes);
  // Los ejercicios futuros enlazan las aportaciones pendientes de ejercicios
  // existentes desde el saldo real de hoy, sin dar por cobrado ningún ingreso.
@@ -92,6 +93,7 @@ export function planAhorro(datos,anio,ahora=today()){
   }
   saldoPlan=proyeccion;
  }
+ const saldoInicial=saldoPlan;
  const filas=meses.map(r=>{
   const previsto=movimientoPrevisto(r);
   saldoPlan+=previsto;
@@ -102,10 +104,42 @@ export function planAhorro(datos,anio,ahora=today()){
   else proyeccion+=pendiente(r);
   return {...r,previsto,real,desviacion:real===null?null:real-previsto,saldoPlan,saldoReal:r.observable?r.saldoAhorro:null,proyeccion};
  });
- return {actual,filas,proyeccion:filas.at(-1)?.proyeccion??null,unicaFuente,pasado:activo<anioActual};
+ return {actual,filas,proyeccion:filas.at(-1)?.proyeccion??null,unicaFuente,saldoInicial,pasado:activo<anioActual,futuro:activo>anioActual};
 }
 export function totalesAhorro(filas){
  const observados=filas.filter(r=>r.observable);
  const previsto=sumar(filas,'previsto'),real=observados.length?sumar(observados,'real'):null;
  return {previsto,comparable:sumar(observados,'previsto'),real,aportado:sumar(observados,'aportado'),retirado:sumar(observados,'retirado'),desviacion:real===null?null:real-sumar(observados,'previsto'),provisional:observados.some(r=>!r.cerrado)};
+}
+
+
+// Una sola trayectoria: saldo real hasta hoy y continuación estimada.
+// El punto de hoy conecta las líneas, incluso antes de finalizar el mes.
+export function evolucionAhorro(plan,ahora=today()){
+ const mesActual=monthOf(ahora);
+ const puntos=[{etiqueta:'Inicio',real:plan.futuro?null:plan.saldoInicial,proyeccion:plan.futuro?plan.saldoInicial:null}];
+ for(const r of plan.filas){
+  const etiqueta=shortMonth(r.mes);
+  if(r.mes<mesActual||r.cerrado){
+   puntos.push({etiqueta,real:r.saldoReal,proyeccion:null});
+  }else if(r.mes===mesActual){
+   puntos.push({etiqueta:'Hoy',real:plan.actual,proyeccion:plan.actual});
+   puntos.push({etiqueta,real:null,proyeccion:r.proyeccion});
+  }else{
+   // Si el último mes observado está cerrado, la proyección parte de ese saldo.
+   const anterior=puntos.at(-1);
+   if(anterior.proyeccion===null&&anterior.real!==null)anterior.proyeccion=anterior.real;
+   puntos.push({etiqueta,real:null,proyeccion:r.proyeccion});
+  }
+ }
+ return puntos;
+}
+
+// La distribución representa exclusivamente la métrica elegida, sin mezclar
+// gastos registrados y presupuestos de meses todavía futuros.
+export function distribucionGastos(t,metrica='real'){
+ const clave=metrica==='previsto'?'previsto':'real';
+ const total=clave==='real'?t.real:t.previsto;
+ const categorias=t.categorias.filter(c=>c[clave]>0).sort((a,b)=>b[clave]-a[clave]||a.nombre.localeCompare(b.nombre,'es')).map(c=>({...c,valor:c[clave],porcentajeDistribucion:total>0?c[clave]/total*100:0}));
+ return {metrica:clave,total,categorias};
 }

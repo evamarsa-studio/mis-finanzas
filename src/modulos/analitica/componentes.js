@@ -15,7 +15,4 @@ export function pestanas(items,estado,accion,clase=''){
 export function tablaComparacion(filas){
  return '<div class="tablewrap analitica-tabla"><table class="budget-table"><thead><tr><th>Mes</th><th>Previsto</th><th>Real</th><th>Desv.</th></tr></thead><tbody>'+filas.map(f=>'<tr><td>'+esc(shortMonth(f.mes))+(f.real!==null&&!f.cerrado?' <small>*</small>':'')+'</td><td>'+dinero(f.previsto)+'</td><td>'+dinero(f.real)+'</td><td class="'+tono(f.desviacion)+'">'+diferencia(f.desviacion)+'</td></tr>').join('')+'</tbody></table></div>';
 }
-export function notaDesviacion(provisional,observados,anual,comparable){
- return '<p class="muted small analitica-nota">'+(!observados?'Todavía no hay meses observados en este periodo.':(anual?'Previsto de los meses transcurridos: '+dinero(comparable)+'. ':'')+(provisional?'* Mes abierto: desviación provisional.':''))+'</p>';
-}
-export const colores={previsto:'#547e9a',real:'#19806c',desviacion:'#bc3541',proyeccion:'#547e9a',plan:'#9daeb7'};
+export const colores={previsto:'#547e9a',real:'#19806c',desviacion:'#bc3541',proyeccion:'#547e9a'};

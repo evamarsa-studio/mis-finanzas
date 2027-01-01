@@ -15,7 +15,7 @@ import {menuAcciones} from './modulos/acciones/menu.js';
 import {registrarLote} from './modulos/acciones/lote.js';
 import {redistribuir} from './modulos/acciones/redistribuir.js';
 const app=document.getElementById('app'),toast=document.getElementById('toast');
-const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',busquedaPresupuesto:'',categoriaPresupuesto:'todos',subgrupoPresupuesto:'todos',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null,ordenEdicion:null,carpetasCerradas:new Set(),carpetasAbiertasPresupuesto:new Set(),mostrarFueraVigencia:false,analitica:{seccion:'ahorro',periodo:'anio',anio:null,mes:null,tipo:'gasto',grupo:'todos',subgrupo:'todos',partida:'todos',nivel:'subgrupos'}};
+const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',busquedaPresupuesto:'',categoriaPresupuesto:'todos',subgrupoPresupuesto:'todos',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null,ordenEdicion:null,carpetasCerradas:new Set(),carpetasAbiertasPresupuesto:new Set(),mostrarFueraVigencia:false,analitica:{seccion:'ahorro',periodo:'anio',anio:null,mes:null,tipo:'gasto',grupo:'todos',subgrupo:'todos',partida:'todos',nivel:'subgrupos',metrica:'real'}};
 let toastTimer;
 function notificar(mensaje){clearTimeout(toastTimer);toast.textContent=mensaje;toast.className='toast';toastTimer=setTimeout(()=>{toast.textContent='';toast.className='';},3500);}
 function mesesDisponibles(){
@@ -110,7 +110,7 @@ app.addEventListener('click',async e=>{
  const a=btn.dataset.action,id=btn.dataset.id,r=estado.datos?resumenMes(estado.datos,estado.mes):null;
  try{
   if(a==='nav')ir(btn.dataset.tab);
-  else if(['analitica-seccion','analitica-tipo','analitica-nivel'].includes(a)){
+  else if(['analitica-seccion','analitica-tipo','analitica-nivel','analitica-metrica'].includes(a)){
    const clave=a.slice('analitica-'.length);
    estado.analitica[clave]=btn.dataset.value;render();
   }
