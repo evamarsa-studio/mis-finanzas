@@ -144,3 +144,17 @@ test('si falla el guardado se intenta restaurar el orden de las partidas escrita
  await assert.rejects(guardarOrden(cambios,async(id,orden)=>{escritos.push([id,orden]);if(id==='a')throw new Error('red');}),/reintentar/);
  assert.deepEqual(escritos,[['b',10],['a',30],['b',30]]);
 });
+
+test('resultado previsto depende solo de ingresos y gastos presupuestados y tiene color por signo',()=>{
+ const base={...r,ingresosPrevistos:250060,gastosPrevistos:270060,ingresosReales:350000,gastosReales:0,ingresosPendientes:0,gastosPendientes:0,saldoPagos:900000};
+ const html=vistaPresupuesto(base,'todo',null,cuentas);
+ assert.match(html,/presupuesto-resultado total-destacado total-negativo/);
+ assert.ok(html.includes('Resultado previsto del mes</span><strong class="negative">'+euro(-20000)));
+ assert.match(html,/Los ingresos previstos no cubren los gastos/);
+ const positivo=vistaPresupuesto({...base,gastosPrevistos:150060},'todo',null,cuentas);
+ assert.match(positivo,/presupuesto-resultado total-destacado total-positivo/);
+ assert.ok(positivo.includes('Resultado previsto del mes</span><strong class="positive">'+euro(100000)));
+ const cero=vistaPresupuesto({...base,gastosPrevistos:250060},'todo',null,cuentas);
+ assert.match(cero,/presupuesto-resultado total-destacado total-neutro/);
+ assert.ok(cero.includes('Resultado previsto del mes</span><strong class="">'+euro(0)));
+});

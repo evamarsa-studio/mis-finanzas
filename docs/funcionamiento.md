@@ -27,3 +27,5 @@ El objetivo de ahorro se distingue en azul por ser una previsión; las cantidade
 En cada tarjeta de Presupuesto, Ordenar activa las flechas de subir y bajar. Guardar persiste el nuevo orden en el campo orden de las partidas maestras y se aplica a todos los meses y ejercicios. No cambia ni los importes ni la clasificación. Si se usa un filtro, las partidas ocultas conservan sus posiciones relativas.
 
 El encabezado de Presupuesto presenta dos tarjetas, Ingresos y Gastos, con el total mensual previsto, real y pendiente. Los gastos se muestran con signo menos solo a efectos de presentación, como en Inicio.
+
+Debajo de las dos tarjetas de Presupuesto, Resultado previsto del mes calcula ingresos previstos menos gastos previstos, independientemente de los movimientos reales y el saldo anterior. Destaca en rojo los meses deficitarios y en verde el sobrante previsto.

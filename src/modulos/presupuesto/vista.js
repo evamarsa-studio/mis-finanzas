@@ -11,12 +11,19 @@ function tarjetaResumen(titulo,previsto,real,pendiente,gasto=false){
  };
  return '<article class="card presupuesto-resumen '+(gasto?'resumen-gastos':'resumen-ingresos')+'"><h3>'+titulo+'</h3>'+fila('Previsto',previsto,true)+fila('Real',real)+fila(gasto?'Pend. de pago':'Pend. de cobro',pendiente)+'</article>';
 }
+function resultadoPrevisto(r){
+ const importe=importeResumen(r.ingresosPrevistos)-importeResumen(r.gastosPrevistos);
+ const color=importe<0?'negative':importe>0?'positive':'';
+ const tono=importe<0?'total-negativo':importe>0?'total-positivo':'total-neutro';
+ const estado=importe<0?'Los ingresos previstos no cubren los gastos.':importe>0?'Sobrante después de los gastos previstos.':'Sin diferencia entre ingresos y gastos previstos.';
+ return '<article class="card presupuesto-resultado total-destacado '+tono+'"><div class="presupuesto-resultado-cabecera"><span>Resultado previsto del mes</span><strong class="'+color+'">'+euro(importe)+'</strong></div><small>'+estado+'</small></article>';
+}
 export function vistaPresupuesto(r,filtro,edicion=null,cuentas=[],ultimoReal=null,ordenEdicion=null){
  const filtros=[['todo','Todas'],['pendientes','Pendientes'],['disfrute','Disfrute']];
  const tabs='<div class="subtabs">'+filtros.map(([id,n])=>'<button class="'+(filtro===id?'active':'')+'" data-action="filtro-presupuesto" data-value="'+id+'">'+n+'</button>').join('')+'</div>';
  const filas=filasPresupuesto(r,filtro);
  const grupos=[...new Set(filas.map(grupoVisual))].sort((a,b)=>ordenGrupo(a)-ordenGrupo(b));
- return '<div class="grid presupuesto-resumen-grid">'+tarjetaResumen('Ingresos',r.ingresosPrevistos,r.ingresosReales,r.ingresosPendientes)+tarjetaResumen('Gastos',r.gastosPrevistos,r.gastosReales,r.gastosPendientes,true)+'</div>'
+ return '<div class="grid presupuesto-resumen-grid">'+tarjetaResumen('Ingresos',r.ingresosPrevistos,r.ingresosReales,r.ingresosPendientes)+tarjetaResumen('Gastos',r.gastosPrevistos,r.gastosReales,r.gastosPendientes,true)+'</div>'+resultadoPrevisto(r)
  +'<h2 class="section">Presupuesto del mes</h2>'+tabs+'<div class="budget-legend"><span>'+icon('coins')+' Registrar pago o cobro</span><span>'+icon('pencil')+' Editar partida</span></div>'+(grupos.length?grupos.map(g=>{
  const grupo=filas.filter(p=>grupoVisual(p)===g);
  const ordenando=ordenEdicion?.grupo===g;

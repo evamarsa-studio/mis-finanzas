@@ -48,5 +48,11 @@
 .presupuesto-resumen.resumen-gastos{background:#f9eeee}
 .presupuesto-resumen-linea{display:flex;flex-direction:column;gap:2px;margin-top:8px;min-width:0}
 .presupuesto-resumen-linea span{font-size:11px;color:var(--muted)}
-.presupuesto-resumen-linea strong{font-size:clamp(14px,4vw,18px);font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:nowrap;line-height:1.15}
-.presupuesto-resumen-principal strong{font-size:clamp(17px,5vw,24px);letter-spacing:-.5px}
+.presupuesto-resumen-linea strong{font-size:clamp(12px,3.3vw,15px);font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:nowrap;line-height:1.15}
+.presupuesto-resumen-principal strong{font-size:clamp(20px,5.8vw,27px);letter-spacing:-.65px}
+.presupuesto-resumen-principal{margin-bottom:12px}
+.presupuesto-resultado.card{margin-top:10px;padding:13px 14px;border:1px solid var(--total-borde,#dce5e1);border-radius:14px;background:var(--total-fondo,#f1f5f2)}
+.presupuesto-resultado-cabecera{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:750}
+.presupuesto-resultado-cabecera strong{font-size:clamp(25px,6.8vw,34px);letter-spacing:-.7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.presupuesto-resultado small{display:block;color:var(--muted);font-size:11px;margin-top:5px}
+@media(max-width:355px){.presupuesto-resumen-principal strong{font-size:18px}.presupuesto-resultado-cabecera strong{font-size:22px}}
