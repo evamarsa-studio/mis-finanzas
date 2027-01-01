@@ -1,4 +1,4 @@
-import {getSession,login,logout,loadData,insert,update} from './servicios/api.js';
+import {getSession,login,logout,loadData,insert,update,rpc} from './servicios/api.js';
 import {today,monthOf,monthName,shiftMonth,esc,cent,euro} from './utilidades/formato.js';
 import {resumenMes} from './utilidades/finanzas.js';
 import {icon} from './componentes/iconos.js';
@@ -63,9 +63,10 @@ app.addEventListener('click',async e=>{
   else if(a==='ir-mes'){estado.pantalla='presupuesto';mesNuevo(btn.dataset.month);}
   else if(a==='nuevo'){if(r?.cerrado)throw new Error('El mes está cerrado. Reábrelo para anotar movimientos.');forms.movimiento(id);}
   else if(a==='real-partida'||a==='editar-real-tique'){
-   if(r.cerrado||r.mes>monthOf(today()))throw new Error('Solo puedes registrar el real en un mes abierto que ya ha empezado.');
-   estado.edicionReal={idPartida:id,idMovimiento:a==='editar-real-tique'?btn.dataset.movimiento:null,modo:btn.dataset.nuevo==='1'?'nuevo':'editar'};
-   render();app.querySelector('[data-real-form] input[name=importe]')?.focus();
+   const modo=a==='editar-real-tique'?'lapiz':btn.dataset.modo||(btn.dataset.nuevo==='1'?'monedas':'lapiz');
+   if(r.cerrado||(r.mes>monthOf(today())&&modo!=='lapiz'))throw new Error('Solo puedes registrar el real en un mes abierto que ya ha empezado.');
+   estado.edicionReal={idPartida:id,idMovimiento:a==='editar-real-tique'?btn.dataset.movimiento:null,modo};
+   render();app.querySelector(modo==='lapiz'?'[data-previsto-form] input[name=importe], [data-real-form] input[name=importe]':'[data-real-form] input[name=importe]')?.focus();
   }
   else if(a==='cancelar-real'){estado.edicionReal=null;render();}
   else if(a==='editar-movimiento')forms.movimiento(null,id);
@@ -83,7 +84,20 @@ app.addEventListener('click',async e=>{
  }catch(err){console.error(err);notificar(err.message||'No se pudo realizar la acción.');}
 });
 app.addEventListener('submit',async e=>{
- const form=e.target;if(!form.matches('[data-real-form]'))return;
+ const form=e.target;
+ if(form.matches('[data-previsto-form]')){
+  e.preventDefault();const boton=form.querySelector('button[type=submit]'),error=form.querySelector('.form-error');
+  if(boton.disabled)return;boton.disabled=true;error.textContent='';boton.textContent='Guardando…';
+  try{
+   const r=resumenMes(estado.datos,estado.mes),p=r.partidas.find(v=>v.id_partida===form.dataset.id),raw=String(new FormData(form).get('importe')??'').trim(),importe=Number(raw.replace(',','.'));
+   if(!p||r.cerrado||r.mes!==form.dataset.month||p.grupo==='Extraordinarios')throw new Error('No se puede modificar este presupuesto.');
+   if(!raw||!Number.isFinite(importe)||importe<0)throw new Error('Introduce un importe previsto válido.');
+   await rpc('ajustar_presupuesto_mensual',{p_ejercicio:Number(r.mes.slice(0,4)),p_mes:Number(r.mes.slice(5,7)),p_id_partida:p.id_partida,p_importe_previsto:Math.round(importe*100)/100});
+   await actualizar('Presupuesto mensual actualizado');
+  }catch(err){error.textContent=err.message||'No se pudo guardar el previsto.';boton.disabled=false;boton.textContent='Guardar previsto';}
+  return;
+ }
+ if(!form.matches('[data-real-form]'))return;
  e.preventDefault();
  const boton=form.querySelector('button[type=submit]'),error=form.querySelector('.form-error');
  if(boton.disabled)return;boton.disabled=true;error.textContent='';boton.textContent='Guardando…';

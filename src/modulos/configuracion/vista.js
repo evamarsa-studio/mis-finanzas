@@ -1,4 +1,11 @@
 import {euro,cent,esc} from '../../utilidades/formato.js';
+// Dos bloques iguales en los presupuestos mensual y base.
+export function bloquesPresupuesto(partidas,renderFila){
+ return [['ingreso','Ingresos'],['gasto','Gastos']].map(([tipo,titulo])=>{
+  const grupo=partidas.filter(p=>p.tipo===tipo);
+  return '<h3 class="section presupuesto-tipo">'+titulo+'</h3><article class="card compact">'+(grupo.length?grupo.map(renderFila).join(''):'<div class="empty">Sin partidas</div>')+'</article>';
+ }).join('');
+}
 const meses=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 export function vistaConfiguracion(datos,r,seccion,ejercicioConfig,mesConfig){
  const menu=[['cuentas','Cuentas bancarias','Nombre, identificación y saldo inicial'],['partidas','Partidas','Clasificación, orden y activación'],['ejercicios','Ejercicios','Crear años y modificar el objetivo'],['base','Presupuesto base','Importes y calendario por ejercicio'],['mensual','Presupuesto mensual','Cambiar los importes previstos de un mes'],['cierres','Cierres mensuales','Revisar, cerrar y reabrir meses']];
@@ -14,15 +21,18 @@ export function vistaConfiguracion(datos,r,seccion,ejercicioConfig,mesConfig){
  const numero=mesConfig||Number(r.mes.slice(5,7)),mes=anio+'-'+String(numero).padStart(2,'0')+'-01';
  const selectorMes='<label class="config-year">Mes<select id="mes-config">'+meses.map((n,i)=>'<option value="'+(i+1)+'" '+(i+1===numero?'selected':'')+'>'+n+'</option>').join('')+'</select></label>';
  const cerrado=datos.vista_resumen_mensual.find(x=>x.mes===mes)?.cerrado;
- const partidas=datos.vista_control_mensual.filter(p=>p.mes===mes&&(p.activa_maestro&&p.activa_ejercicio||Number(p.importe_previsto)>0)&&p.grupo!=='Extraordinarios').sort((a,b)=>a.orden-b.orden);
- return cab+selector+selectorMes+'<p class="notice">Modifica solo los importes previstos de este mes. Los movimientos reales no cambian.</p><article class="card compact">'+partidas.map(p=>'<div class="tx-line"><div><div class="tx-title">'+esc(p.partida)+'</div><small>'+esc(p.grupo)+'</small></div><div class="tx-right">'+euro(cent(p.importe_previsto))+'<button data-action="editar-mes" data-id="'+esc(p.id_partida)+'" data-month="'+esc(mes)+'" '+(cerrado?'disabled':'')+'>Editar</button></div></div>').join('')+'</article><button class="secondary wide" data-action="config" data-section="base">Ir al presupuesto base</button>';
+ const partidas=datos.vista_control_mensual.filter(p=>p.mes===mes&&(p.activa_maestro&&p.activa_ejercicio||Number(p.importe_previsto)>0)).sort((a,b)=>a.orden-b.orden);
+ const fila=p=>'<div class="tx-line"><div><div class="tx-title">'+esc(p.partida)+'</div><small>'+esc(p.grupo)+'</small></div><div class="tx-right">'+euro(cent(p.importe_previsto))+(p.grupo==='Extraordinarios'?'<small>Sin presupuesto</small>':'<button data-action="editar-mes" data-id="'+esc(p.id_partida)+'" data-month="'+esc(mes)+'" '+(cerrado?'disabled':'')+'>Editar</button>')+'</div></div>';
+ return cab+selector+selectorMes+bloquesPresupuesto(partidas,fila)+'<button class="secondary wide" data-action="config" data-section="base">Ir al presupuesto base</button>';
  }
  if(seccion==='base'){
- return cab+selector+'<div class="notice">Ejercicio '+anio+' · Pulsa una partida para modificar su importe y calendario.</div><article class="card compact">'+datos.partidas.filter(p=>p.activa||datos.presupuesto_base.some(b=>b.ejercicio===anio&&b.id_partida===p.id)).sort((a,b)=>a.orden-b.orden).map(p=>{
+ const partidas=datos.partidas.filter(p=>p.activa||datos.presupuesto_base.some(b=>b.ejercicio===anio&&b.id_partida===p.id)).sort((a,b)=>a.orden-b.orden);
+ const fila=p=>{
  const b=datos.presupuesto_base.find(x=>x.ejercicio===anio&&x.id_partida===p.id);
  const calendario=b?.meses?.length===12?'Todos los meses':b?.meses?.length?b.meses.map(m=>meses[m-1]).join(' · '):'Sin programación';
  return '<div class="tx-line"><div><div class="tx-title">'+esc(p.nombre)+'</div><small>'+esc(p.grupo)+' · '+(b?.activa?'Activa este ejercicio':'No activa')+'</small><small>'+esc(calendario)+'</small></div><div class="tx-right">'+euro(cent(b?.importe_previsto))+(p.grupo==='Extraordinarios'?'<small>Sin presupuesto</small>':'<button data-action="editar-base" data-id="'+p.id+'">Editar</button>')+'</div></div>';
- }).join('')+'</article><button class="secondary wide" data-action="editar-partida">＋ Crear partida</button>';
+ };
+ return cab+selector+bloquesPresupuesto(partidas,fila)+'<button class="secondary wide" data-action="editar-partida">＋ Crear partida</button>';
  }
  return cab;
 }

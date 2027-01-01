@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepararReal,datosReal,editorReal} from '../src/modulos/presupuesto/real.js';
 import {vistaPresupuesto} from '../src/modulos/presupuesto/vista.js';
+import {bloquesPresupuesto} from '../src/modulos/configuracion/vista.js';
 const mes='2020-01-01',fechaActual='2020-01-20',cuentas=[{id:'p',tipo:'pagos',nombre:'Cuenta normal',activa:true},{id:'a',tipo:'ahorro',nombre:'Ahorro',activa:true}];
 const p={id_partida:'luz',partida:'Luz',tipo:'gasto',grupo:'Fijos',es_recibo_fijo:true,importe_previsto:80,pendiente_previsto:80,previsto:8000,real:0,restante:8000,cantidad:0,activa_maestro:true,activa_ejercicio:true,desviacionCent:8000};
 const r={mes,cerrado:false,movimientos:[],partidas:[p],gastosPrevistos:8000,gastosPendientes:8000};
@@ -38,16 +39,42 @@ test('extraordinarios proponen cuenta de ahorro sin importe presupuestado',()=>{
  const e=prepararReal(r,{...p,grupo:'Extraordinarios'},cuentas,null,fechaActual);
  assert.equal(e.cuenta,'a');assert.equal(e.importe,'');
 });
-test('pendientes: editor real en la fila, sin edición de presupuesto; el real guardado permanece visible',()=>{
- const html=vistaPresupuesto(r,'pendientes',{idPartida:'luz'},cuentas);
- assert.match(html,/data-real-form/);assert.match(html,/Guardar real/);assert.doesNotMatch(html,/data-action="editar-mes"/);
+test('monedas: registra el pago rápidamente, con importe sugerido y sin editar el previsto',()=>{
+ const html=vistaPresupuesto(r,'pendientes',{idPartida:'luz',modo:'monedas'},cuentas);
+ assert.match(html,/data-real-form/);assert.match(html,/Guardar real/);
  assert.match(html,/name="importe"[^>]+value="80"/);
+ assert.doesNotMatch(html,/data-previsto-form/);
+ assert.match(html,/class="budget-icon coin-btn"/);
+ assert.match(html,/class="budget-icon pencil-btn"/);
+ assert.match(html,/Configurar presupuesto/);
+ assert.doesNotMatch(html,/Ver movimientos registrados/);
+});
+test('lápiz: permite guardar previsto y real de forma independiente',()=>{
+ const html=vistaPresupuesto(r,'todo',{idPartida:'luz',modo:'lapiz'},cuentas);
+ assert.match(html,/data-previsto-form/);
+ assert.match(html,/Guardar previsto/);
+ assert.match(html,/data-real-form/);
+ assert.match(html,/Guardar real/);
+ assert.equal(prepararReal(r,p,cuentas,null,fechaActual,'lapiz').importe,'');
+});
+test('pendientes: un recibo liquidado ya no aparece aunque se acabe de guardar',()=>{
  const pp={...p,restante:0,real:7400,cantidad:1};
- assert.match(vistaPresupuesto({...r,partidas:[pp]},'pendientes',null,cuentas,'luz'),/Real guardado/);
- assert.doesNotMatch(vistaPresupuesto(r,'todo',null,cuentas),/data-action="editar-mes"/);
- assert.match(vistaPresupuesto(r,'todo',null,cuentas),/Configurar presupuesto/);
- assert.doesNotMatch(vistaPresupuesto(r,'todo',null,cuentas),/data-nuevo="1"/);
- assert.match(vistaPresupuesto({...r,partidas:[pp]},'todo',null,cuentas),/data-nuevo="1"/);
+ assert.doesNotMatch(vistaPresupuesto({...r,partidas:[pp]},'pendientes',null,cuentas,'luz'),/data-id="luz"/);
+ assert.match(vistaPresupuesto({...r,partidas:[pp]},'todo',null,cuentas,'luz'),/data-id="luz"/);
+});
+test('disfrute: incluye Disfrute y Variables con ambos iconos, no Fijos ni Extraordinarios',()=>{
+ const partidas=[p,{...p,id_partida:'ocio',grupo:'Disfrute'},{...p,id_partida:'comida',grupo:'Variables'},{...p,id_partida:'extra',grupo:'Extraordinarios'}];
+ const html=vistaPresupuesto({...r,partidas},'disfrute',null,cuentas);
+ assert.match(html,/data-id="ocio"/);assert.match(html,/data-id="comida"/);
+ assert.doesNotMatch(html,/data-id="luz"|data-id="extra"/);
+ assert.equal((html.match(/class="budget-icon coin-btn"/g)||[]).length,2);
+ assert.equal((html.match(/class="budget-icon pencil-btn"/g)||[]).length,2);
+});
+test('configuración: los ingresos y los gastos se separan incluso si están intercalados',()=>{
+ const html=bloquesPresupuesto([{tipo:'gasto',nombre:'Gasto test'},{tipo:'ingreso',nombre:'Ingreso test'}],p=>p.nombre);
+ assert.ok(html.indexOf('Ingresos')<html.indexOf('Ingreso test'));
+ assert.ok(html.indexOf('Ingreso test')<html.indexOf('Gastos'));
+ assert.ok(html.indexOf('Gastos')<html.indexOf('Gasto test'));
 });
 
 test('el botón + crea un importe nuevo incluso para un recibo previamente pagado',()=>{
@@ -56,4 +83,13 @@ test('el botón + crea un importe nuevo incluso para un recibo previamente pagad
  assert.equal(prepararReal(rr,p,cuentas,null,fechaActual,'nuevo').importe,'');
  assert.equal(datosReal(rr,p,cuentas,null,{importe:10,cuenta:'p',fecha:fechaActual},fechaActual,'nuevo').id,null);
  assert.equal(datosReal(rr,p,cuentas,null,{importe:76,cuenta:'p',fecha:mov.fecha},fechaActual,'editar').id,'recibo');
+});
+
+test('monedas añade un pago, lápiz corrige uno existente sin duplicarlo',()=>{
+ const mov={id:'recibo',tipo:'gasto',id_partida:'luz',id_cuenta:'p',fecha:'2020-01-07',importe:80};
+ const rr={...r,movimientos:[mov]},pp={...p,pendiente_previsto:0,restante:0,real:8000,cantidad:1};
+ assert.equal(prepararReal(rr,pp,cuentas,null,fechaActual,'monedas').importe,'');
+ assert.equal(datosReal(rr,pp,cuentas,null,{importe:10,cuenta:'p',fecha:fechaActual},fechaActual,'monedas').id,null);
+ assert.equal(prepararReal(rr,pp,cuentas,null,fechaActual,'lapiz').importe,80);
+ assert.equal(datosReal(rr,pp,cuentas,null,{importe:76,cuenta:'p',fecha:mov.fecha},fechaActual,'lapiz').id,'recibo');
 });
