@@ -32,15 +32,17 @@ export function movimiento(idPartida,idMovimiento,direccionTraspaso=null){
  const opcCuentas=cuentas.map(c=>[c.id,c.nombre+' '+(c.identificador||'')]);
  const previsto=datos.vista_control_mensual.find(x=>x.mes===mes&&x.id_partida===idPartida);
  const importeInicial=v?.importe??importeSugerido(previsto);
- const contenido=seleccion('tipo','Tipo de movimiento',[['gasto','Gasto'],['ingreso','Ingreso'],['traspaso','Traspaso entre cuentas']],tipo)+money('importe','Importe (€)',importeInicial)+(previsto&&!v&&previsto.grupo!=='Extraordinarios'?'<p class="muted">Previsto este mes: '+euro(cent(previsto.importe_previsto))+' · Pendiente: '+euro(cent(previsto.pendiente_previsto))+'. Puedes cambiar el importe.</p>':'')+
+ const contenido=(direccionTraspaso?'<input type="hidden" name="tipo" value="traspaso">':seleccion('tipo','Tipo de movimiento',[['gasto','Gasto'],['ingreso','Ingreso'],['traspaso','Traspaso entre cuentas']],tipo))+money('importe','Importe (€)',importeInicial)+(previsto&&!v&&previsto.grupo!=='Extraordinarios'?'<p class="muted">Previsto este mes: '+euro(cent(previsto.importe_previsto))+' · Pendiente: '+euro(cent(previsto.pendiente_previsto))+'. Puedes cambiar el importe.</p>':'')+
  '<div id="campos-tipo"></div>'+entrada('fecha','Fecha',v?.fecha||fechaParaMes(mes),'type="date" max="'+today()+'" required')+entrada('descripcion','Descripción (opcional)',v?.descripcion||'','maxlength="500" placeholder="Ej. Compra semanal"')+
  '<p class="muted">Un traspaso es solo el registro de una transferencia ya realizada en tu banco, no realiza pagos desde la app.</p>';
- formulario(v?'Editar movimiento':'Nuevo movimiento',contenido,async(fd)=>{
+ formulario(direccionTraspaso?(v?'Editar traspaso':'Registrar traspaso'):(v?'Editar movimiento':'Nuevo movimiento'),contenido,async(fd)=>{
  const tipo=fd.get('tipo'),origen=fd.get('id_cuenta'),destino=tipo==='traspaso'?fd.get('id_cuenta_destino'):null,partida=tipo==='traspaso'?null:fd.get('id_partida'),importe=monto(fd.get('importe'));
  if(tipo==='traspaso'&&(!destino||destino===origen||importe<=0))throw new Error('Elige dos cuentas diferentes y un importe positivo.');
  if(tipo!=='traspaso'&&!partida)throw new Error('Selecciona una partida.');
  const payload={tipo,fecha:fd.get('fecha'),id_cuenta:origen,id_cuenta_destino:destino,id_partida:partida,importe,descripcion:String(fd.get('descripcion')||'')};
- if(v)await update('movimientos',v.id,payload);else await insert('movimientos',payload);
+ if(direccionTraspaso&&monthOf(payload.fecha)!==mes)throw new Error('Elige una fecha del mes seleccionado.');
+ const guardado=v?await update('movimientos',v.id,payload):await insert('movimientos',payload);
+ if(!Array.isArray(guardado)||!guardado.length)throw new Error('No se ha guardado el movimiento.');
  contexto.estado.mes=monthOf(payload.fecha);return 'Movimiento guardado';
  },{borrar:v?()=>remove('movimientos',v.id):null,alAbrir:form=>{
  const campos=form.querySelector('#campos-tipo');

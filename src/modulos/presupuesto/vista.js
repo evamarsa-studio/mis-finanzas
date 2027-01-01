@@ -2,7 +2,7 @@ import {euro,esc,signed,monthOf,today} from '../../utilidades/formato.js';
 import {editorReal,editorLapiz} from './real.js';
 import {icon} from '../../componentes/iconos.js';
 import {grupoVisual,ordenGrupo,filasPresupuesto} from './orden.js';
-import {filaTraspasos} from './traspasos.js';
+import {tarjetaTraspasos} from './traspasos.js';
 export {grupoVisual} from './orden.js';
 const importeResumen=(v,gasto=false)=>{const n=Number(v)||0;return gasto&&n!==0?-n:n;};
 function tarjetaResumen(titulo,previsto,real,pendiente,gasto=false){
@@ -27,8 +27,8 @@ export function vistaPresupuesto(r,filtro,edicion=null,cuentas=[],ultimoReal=nul
  const filtros=[['todo','Todas'],['pendientes','Pendientes'],['disfrute','Disfrute']];
  const tabs='<div class="subtabs">'+filtros.map(([id,n])=>'<button class="'+(filtro===id?'active':'')+'" data-action="filtro-presupuesto" data-value="'+id+'">'+n+'</button>').join('')+'</div>';
  const filas=filasPresupuesto(r,filtro);
- const grupos=[...new Set([...filas.map(grupoVisual),...(filtro==='todo'&&r.traspasosEntrada!==undefined?['Ingresos']:[]),...(filtro==='todo'&&r.traspasosSalida?.length?['Gastos extraordinarios']:[])])].sort((a,b)=>ordenGrupo(a)-ordenGrupo(b));
- return '<div class="grid presupuesto-resumen-grid">'+tarjetaResumen('Ingresos',r.ingresosPrevistos,r.entradasRegistradas??r.ingresosReales,r.ingresosPendientes)+tarjetaResumen('Gastos',r.gastosPrevistos,r.salidasRegistradas??r.gastosReales,r.gastosPendientes,true)+'</div>'+resultadoPrevisto(r)
+ const grupos=[...new Set(filas.map(grupoVisual))].sort((a,b)=>ordenGrupo(a)-ordenGrupo(b));
+ return '<div class="grid presupuesto-resumen-grid">'+tarjetaResumen('Ingresos',r.ingresosPrevistos,r.ingresosReales,r.ingresosPendientes)+tarjetaResumen('Gastos',r.gastosPrevistos,r.gastosReales,r.gastosPendientes,true)+'</div>'+resultadoPrevisto(r)+(filtro==='todo'?tarjetaTraspasos(r):'')
  +'<h2 class="section">Presupuesto del mes</h2>'+tabs+'<div class="budget-legend"><span>'+icon('coins')+' Registrar pago o cobro</span><span>'+icon('pencil')+' Editar partida</span></div>'+(grupos.length?grupos.map(g=>{
  const grupo=filas.filter(p=>grupoVisual(p)===g);
  const ordenando=Boolean(ordenEdicion&&ordenEdicion.grupo===g);
@@ -43,6 +43,6 @@ export function vistaPresupuesto(r,filtro,edicion=null,cuentas=[],ultimoReal=nul
  const acciones=ordenando?[-1,1].map(d=>'<button class="budget-icon orden-flecha" data-action="mover-partida" data-direccion="'+d+'" data-id="'+esc(p.id_partida)+'" '+(guardando||(d===-1?i===0:i===visibles.length-1)?'disabled':'')+' aria-label="'+(d===-1?'Subir ':'Bajar ')+esc(p.partida)+'">'+(d===-1?'↑':'↓')+'</button>').join(''):accionesNormales;
  const editor=activo&&!ordenando?(edicion.modo==='lapiz'?editorLapiz(r,p,cuentas,edicion.idMovimiento):editorReal(r,p,cuentas,edicion.idMovimiento,edicion.modo)):'';
  return '<div class="budget-row"><div class="budget-head"><span class="budget-name-extra">'+esc(p.partida)+(p.origen==='manual'?'<span class="chip">Ajustado</span>':'')+(estado?'<span class="chip">'+estado+'</span>':'')+(p.id_partida===ultimoReal?'<span class="chip">Real guardado</span>':'')+'</span><div class="budget-actions">'+acciones+'</div></div><div class="budget-numbers"><div><small>Previsto</small><b>'+euro(p.previsto)+'</b></div><div><small>Real</small><b>'+(p.cantidad?euro(p.real):'—')+'</b></div><div><small>Desv.</small><b class="'+(p.cantidad||r.cerrado?p.desviacionCent<0?'negative':p.desviacionCent>0?'positive':'':'')+'">'+(p.cantidad||r.cerrado?signed(p.desviacionCent):'—')+'</b></div><div><small>Pendiente</small><b>'+euro(p.restante)+'</b></div></div>'+editor+'</div>';
- }).join('')+(filtro==='todo'&&g==='Ingresos'&&r.traspasosEntrada!==undefined?filaTraspasos(r,'entrada',Boolean(ordenEdicion)):'')+(filtro==='todo'&&g==='Gastos extraordinarios'&&r.traspasosSalida?.length?filaTraspasos(r,'salida',Boolean(ordenEdicion)):'')+'</article>';}).join(''):'<article class="card"><div class="empty">No hay partidas en este filtro.</div></article>')
+ }).join('')+'</article>';}).join(''):'<article class="card"><div class="empty">No hay partidas en este filtro.</div></article>')
  +'<button class="secondary wide" data-action="config" data-section="mensual">Configurar presupuesto</button><button class="secondary wide" data-action="'+(r.cerrado?'reabrir':'cerrar')+'">'+(r.cerrado?'Reabrir mes':'Revisar y cerrar mes')+'</button>';
 }
