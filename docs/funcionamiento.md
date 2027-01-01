@@ -28,4 +28,4 @@ En cada tarjeta de Presupuesto, Ordenar activa las flechas de subir y bajar. Gua
 
 El encabezado de Presupuesto presenta dos tarjetas, Ingresos y Gastos, con el total mensual previsto, real y pendiente. Los gastos se muestran con signo menos solo a efectos de presentación, como en Inicio.
 
-Debajo de las dos tarjetas de Presupuesto, Resultado previsto del mes calcula ingresos previstos menos gastos previstos, independientemente de los movimientos reales y el saldo anterior. Destaca en rojo los meses deficitarios y en verde el sobrante previsto.
+Debajo de las dos tarjetas de Presupuesto, el resultado previsto inicial compara ingresos y gastos presupuestados. Al registrar movimientos o traspasos, se muestra el resultado actualizado (real registrado más pendientes), junto al resultado inicial si son distintos. Los traspasos entre pagos y otras cuentas aparecen como filas automáticas, con previsto cero y real calculado desde el histórico, sin duplicar movimientos. En Inicio se muestra el saldo inicial de pagos para explicar la diferencia entre el resultado mensual y el dinero libre.

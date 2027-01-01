@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {resumenMes,anual,importeSugerido} from '../src/utilidades/finanzas.js';
 import {cent,shiftMonth,monthOf,esc,monthName,euro} from '../src/utilidades/formato.js';
 import {vistaInicio} from '../src/modulos/inicio/vista.js';
+import {vistaPresupuesto} from '../src/modulos/presupuesto/vista.js';
 const mes='2030-01-01';
 const datos={ejercicios:[{anio:2030,fecha_inicio:mes}],cuentas:[{id:'p',tipo:'pagos'},{id:'a',tipo:'ahorro'}],
  vista_saldos_mensuales:[{mes,id_cuenta:'p',tipo:'pagos',saldo_inicio:10,saldo_registrado:450},{mes,id_cuenta:'a',tipo:'ahorro',saldo_inicio:1000,saldo_registrado:1100}],
@@ -195,4 +196,36 @@ test('paga extra ya cobrada y no traspasada: permanece en el saldo de pagos',()=
  f.saldo_pagos=0;f.ahorro_neto_real=2771.43;
  const posterior=resumenMes(d,mesJunio,mesJunio);
  assert.equal(posterior.pagosPrevistos,250060);assert.equal(posterior.salidasTotales,427143);assert.equal(posterior.aportado,277143);
+});
+
+test('traspaso registrado: presupuesto actualizado y conciliación con saldo inicial',()=>{
+ const d={ejercicios:[{anio:2030}],cuentas:[{id:'p',tipo:'pagos'},{id:'a',tipo:'ahorro'}],
+ vista_saldos_mensuales:[{mes,id_cuenta:'p',tipo:'pagos',saldo_inicio:50,saldo_registrado:550},{mes,id_cuenta:'a',tipo:'ahorro',saldo_inicio:1000,saldo_registrado:800}],
+ vista_resumen_mensual:[{mes,ingresos_previstos:1000,gastos_previstos:1220,ingresos_reales:1000,gastos_reales:700,ingresos_pendientes:0,gastos_pendientes:520,saldo_pagos:550,saldo_ahorro:800,ahorro_neto_real:-200}],
+ vista_control_mensual:[{mes,id_partida:'nom',partida:'Nómina',tipo:'ingreso',grupo:'Ingresos',activa_maestro:true,activa_ejercicio:true,importe_previsto:1000,importe_real:1000,pendiente_previsto:0,numero_movimientos:1,orden:0}],
+ movimientos:[{id:'m1',fecha:mes,tipo:'ingreso',id_partida:'nom',id_cuenta:'p',importe:1000},{id:'t1',fecha:mes,tipo:'traspaso',id_cuenta:'a',id_cuenta_destino:'p',importe:200},{id:'g1',fecha:mes,tipo:'gasto',id_cuenta:'p',importe:700}]};
+ const r=resumenMes(d,mes,mes);
+ assert.equal(r.traspasosEntradaTotal,20000);
+ assert.equal(r.ingresosReales,100000);assert.equal(r.entradasRegistradas,120000);
+ assert.equal(r.entradasTotales-r.salidasTotales,-2000);
+ assert.equal(r.saldoInicioPagos,5000);assert.equal(r.dineroLibre,3000);
+ const html=vistaPresupuesto(r,'todo');
+ assert.match(html,/Traspasos de otras cuentas/);
+ assert.ok(html.includes('Real</small><b>'+euro(20000)));
+ assert.ok(html.includes('Resultado actualizado del mes</span><strong class="negative">'+euro(-2000)));
+ assert.ok(html.includes('Resultado previsto inicial: <b class="negative">'+euro(-22000)));
+ const inicio=vistaInicio(r);
+ assert.ok(inicio.includes('Saldo inicial de pagos</span><strong class="">+'+euro(5000)));
+ assert.equal(d.movimientos.length,3);
+});
+test('traspasos entre cuentas de pagos no se cuentan dos veces, y otras cuentas sí se reflejan',()=>{
+ const d=structuredClone(datos);
+ d.cuentas.push({id:'p2',tipo:'pagos'},{id:'o',tipo:'otra'});
+ d.movimientos.push({fecha:mes,tipo:'traspaso',id_cuenta:'o',id_cuenta_destino:'p',importe:35},{fecha:mes,tipo:'traspaso',id_cuenta:'p',id_cuenta_destino:'p2',importe:50},{fecha:mes,tipo:'traspaso',id_cuenta:'p2',id_cuenta_destino:'o',importe:20});
+ const r=resumenMes(d,mes,mes);
+ assert.equal(r.traspasosEntradaTotal,3500);assert.equal(r.traspasosSalidaTotal,12000);
+ assert.equal(r.entradasRegistradas,63500);assert.equal(r.salidasRegistradas,17000);
+ const html=vistaPresupuesto(r,'todo');
+ assert.match(html,/Traspasos a otras cuentas/);
+ assert.ok(html.includes('Real</small><b>'+euro(12000)));
 });

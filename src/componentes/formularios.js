@@ -24,11 +24,11 @@ function formulario(titulo,contenido,guardar,{texto='Guardar',borrar,alAbrir}={}
 }
 function monto(v){const n=Number(String(v).replace(',','.'));if(v===''||!Number.isFinite(n)||n<0)throw new Error('Introduce un importe válido.');return Math.round(n*100)/100;}
 function fechaParaMes(mes){return mes===monthOf(today())?today():mes>monthOf(today())?today():mes;}
-export function movimiento(idPartida,idMovimiento){
+export function movimiento(idPartida,idMovimiento,direccionTraspaso=null){
  const {datos,mes}=contexto.estado, v=datos.movimientos.find(x=>x.id===idMovimiento),p=datos.partidas.find(x=>x.id===idPartida);
- const tipo=v?.tipo||p?.tipo||'gasto',cuentas=datos.cuentas.filter(c=>c.activa||c.id===v?.id_cuenta||c.id===v?.id_cuenta_destino);
+ const tipo=v?.tipo||p?.tipo||(direccionTraspaso?'traspaso':'gasto'),cuentas=datos.cuentas.filter(c=>c.activa||c.id===v?.id_cuenta||c.id===v?.id_cuenta_destino);
  if(!cuentas.length)throw new Error('Crea primero una cuenta.');
- const pagos=cuentas.find(c=>c.tipo==='pagos'),ahorro=cuentas.find(c=>c.tipo==='ahorro');
+ const pagos=cuentas.find(c=>c.tipo==='pagos'),ahorro=cuentas.find(c=>c.tipo==='ahorro')||cuentas.find(c=>c.tipo!=='pagos');
  const opcCuentas=cuentas.map(c=>[c.id,c.nombre+' '+(c.identificador||'')]);
  const previsto=datos.vista_control_mensual.find(x=>x.mes===mes&&x.id_partida===idPartida);
  const importeInicial=v?.importe??importeSugerido(previsto);
@@ -47,7 +47,7 @@ export function movimiento(idPartida,idMovimiento){
  function dibujar(){
  const t=form.elements.tipo.value;
  if(t==='traspaso'){
- campos.innerHTML=seleccion('id_cuenta','Cuenta de origen',opcCuentas,v?.id_cuenta||pagos?.id)+seleccion('id_cuenta_destino','Cuenta de destino',opcCuentas,v?.id_cuenta_destino||ahorro?.id);
+ campos.innerHTML=seleccion('id_cuenta','Cuenta de origen',opcCuentas,v?.id_cuenta||(direccionTraspaso==='entrada'?ahorro?.id:pagos?.id))+seleccion('id_cuenta_destino','Cuenta de destino',opcCuentas,v?.id_cuenta_destino||(direccionTraspaso==='entrada'?pagos?.id:ahorro?.id));
  }else{
  const opciones=datos.partidas.filter(p=>p.tipo===t&&(p.activa||p.id===v?.id_partida)).sort((a,b)=>a.orden-b.orden).map(p=>[p.id,p.nombre]);
  campos.innerHTML=seleccion('id_partida','Partida',opciones,v?.id_partida||idPartida)+seleccion('id_cuenta','Cuenta',opcCuentas,v?.id_cuenta||pagos?.id);

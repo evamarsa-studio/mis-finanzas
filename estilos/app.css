@@ -56,3 +56,5 @@
 .presupuesto-resultado-cabecera strong{font-size:clamp(25px,6.8vw,34px);letter-spacing:-.7px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .presupuesto-resultado small{display:block;color:var(--muted);font-size:11px;margin-top:5px}
 @media(max-width:355px){.presupuesto-resumen-principal strong{font-size:18px}.presupuesto-resultado-cabecera strong{font-size:22px}}
+
+.saldo-inicial-nota{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);padding:8px 2px 0}.saldo-inicial-nota strong{font-variant-numeric:tabular-nums}.traspaso-automatico{border-top:1px solid var(--line);margin-top:4px}

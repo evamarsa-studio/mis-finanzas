@@ -91,6 +91,16 @@ app.addEventListener('click',async e=>{
     estado.ordenEdicion=null;render();notificar('Orden guardado');
    }catch(err){edicion.guardando=false;render();throw err;}
   }
+  else if(a==='nuevo-traspaso'){
+   if(r.cerrado||r.futuro)throw new Error('Solo puedes registrar traspasos de un mes abierto que ya ha empezado.');
+   estado.ordenEdicion=null;estado.edicionReal=null;forms.movimiento(null,null,btn.dataset.direccion);
+  }
+  else if(a==='editar-traspaso'){
+   if(r.cerrado||r.futuro)throw new Error('El mes no permite editar traspasos.');
+   const movimientos=btn.dataset.direccion==='entrada'?r.traspasosEntrada:r.traspasosSalida;
+   if(movimientos.length===1)forms.movimiento(null,movimientos[0].id);
+   else if(movimientos.length>1){estado.filtroMovimientos='traspaso';ir('movimientos');}
+  }
   else if(a==='nuevo'){estado.ordenEdicion=null;if(r?.cerrado)throw new Error('El mes está cerrado. Reábrelo para anotar movimientos.');forms.movimiento(id);}
   else if(a==='real-partida'||a==='editar-real-tique'){
    estado.ordenEdicion=null;
