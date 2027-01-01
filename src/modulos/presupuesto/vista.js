@@ -1,8 +1,9 @@
 import {euro,esc,signed,monthOf,today} from '../../utilidades/formato.js';
 import {editorReal,editorLapiz} from './real.js';
 import {icon} from '../../componentes/iconos.js';
-import {grupoVisual,etiquetaGrupoVisual,ordenGrupo,ordenGrupoRapido,filasPresupuesto,mostrarAhorro,mostrarTraspaso} from './orden.js';
-import {filaTraspasos,tarjetaAhorro} from './traspasos.js';
+import {grupoVisual,etiquetaGrupoVisual,ordenGrupo,ordenGrupoRapido,filasPresupuesto,mostrarAhorro,mostrarTraspaso,opcionesSubgrupos} from './orden.js';
+import {filaTraspasos} from './traspasos.js';
+import {carpetaPresupuesto,contenidoSubgrupos,totalCarpeta} from './carpetas.js';
 export {grupoVisual} from './orden.js';
 const importeResumen=(v,gasto=false)=>{const n=Number(v)||0;return gasto&&n!==0?-n:n;};
 function filaResumen(etiqueta,valor,principal=false){
@@ -27,19 +28,20 @@ function tarjetaResultado(r,totales){
  const ahorro=r.salidasAhorroPagos||0;
  return '<article class="card presupuesto-resultado total-destacado '+tono+'" aria-label="Resultado estimado del mes"><h3>Resultado</h3>'+filaResumen(r.cerrado?'Al cierre':'Estimado al cierre',resultado,true)+filaResumen('Previsto inicial',importeResumen(r.ingresosPresupuesto??r.ingresosPrevistos)-importeResumen(r.gastosPrevistos))+(otrasSalidas?filaResumen(otrasSalidas===ahorro?'Ahorro aportado':'Otras salidas',-otrasSalidas):'')+'</article>';
 }
-export function vistaPresupuesto(r,filtro,edicion=null,cuentas=[],ultimoReal=null,ordenEdicion=null,busqueda='',categoria='todos',selectorMes=''){
+export function vistaPresupuesto(r,filtro,edicion=null,cuentas=[],ultimoReal=null,ordenEdicion=null,busqueda='',categoria='todos',selectorMes='',subgrupo='todos',cerradas=new Set()){
  const totales=totalesCuadroMando(r);
  const filtros=[['todo','Todas'],['pendientes','Pendientes'],['rapido','Registro rápido']];
  const tabs='<div class="subtabs">'+filtros.map(([id,n])=>'<button class="'+(filtro===id?'active':'')+'" data-action="filtro-presupuesto" data-value="'+id+'">'+n+'</button>').join('')+'</div>';
  const gruposBase=['Ingresos','Deuda','Gastos fijos','Disfrute','Gastos extraordinarios','Ahorro del mes'];
  const gruposExtra=[...new Set(r.partidas.map(grupoVisual))].filter(g=>g&&!gruposBase.includes(g));
  const categorias=[['todos','Todos los grupos'],['gastos','Todos los gastos'],...gruposBase.concat(gruposExtra).map(g=>[g,etiquetaGrupoVisual(g,r.partidas)])];
- const buscar='<div class="presupuesto-busqueda"><input type="search" id="buscar-partida" aria-label="Buscar partida" placeholder="Buscar partida…" value="'+esc(busqueda)+'"><select id="categoria-partida" aria-label="Filtrar por grupo">'+categorias.map(([v,n])=>'<option value="'+esc(v)+'" '+(categoria===v?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>';
- return '<div class="presupuesto-pantalla"><section class="presupuesto-cabecera" aria-label="Cuadro de mando del mes">'+selectorMes+'<div class="grid presupuesto-resumen-grid">'+tarjetaResumen('Ingresos',totales.ingresos,r.ingresosPresupuesto??r.ingresosPrevistos,r.entradasRegistradas??r.ingresosReales,r.ingresosPendientes)+tarjetaResumen('Gastos',totales.gastos,r.gastosPrevistos,r.gastosReales,r.gastosPendientes,true)+tarjetaResultado(r,totales)+'</div></section><h2 class="section presupuesto-titulo">Presupuesto del mes</h2>'+tabs+buscar+'<div class="budget-legend"><span>'+icon('coins')+' Registrar pago o cobro</span><span>'+icon('pencil')+' Editar partida</span></div><div id="partidas-presupuesto">'+vistaPartidasPresupuesto(r,filtro,edicion,cuentas,ultimoReal,ordenEdicion,busqueda,categoria)+'</div><button class="secondary wide" data-action="config" data-section="mensual">Configurar presupuesto</button><button class="secondary wide" data-action="'+(r.cerrado?'reabrir':'cerrar')+'">'+(r.cerrado?'Reabrir mes':'Revisar y cerrar mes')+'</button></div>';
+ const subgrupos=opcionesSubgrupos(r,categoria);
+ const buscar='<div class="presupuesto-busqueda"><input type="search" id="buscar-partida" aria-label="Buscar partida" placeholder="Buscar partida…" value="'+esc(busqueda)+'"><select id="categoria-partida" aria-label="Filtrar por grupo">'+categorias.map(([v,n])=>'<option value="'+esc(v)+'" '+(categoria===v?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select><select id="subgrupo-partida-filtro" aria-label="Filtrar por subgrupo">'+subgrupos.map(([v,n])=>'<option value="'+esc(v)+'" '+(subgrupo===v?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>';
+ return '<div class="presupuesto-pantalla"><section class="presupuesto-cabecera" aria-label="Cuadro de mando del mes">'+selectorMes+'<div class="grid presupuesto-resumen-grid">'+tarjetaResumen('Ingresos',totales.ingresos,r.ingresosPresupuesto??r.ingresosPrevistos,r.entradasRegistradas??r.ingresosReales,r.ingresosPendientes)+tarjetaResumen('Gastos',totales.gastos,r.gastosPrevistos,r.gastosReales,r.gastosPendientes,true)+tarjetaResultado(r,totales)+'</div></section><h2 class="section presupuesto-titulo">Presupuesto del mes</h2>'+tabs+buscar+'<div class="budget-legend"><span>'+icon('coins')+' Registrar pago o cobro</span><span>'+icon('pencil')+' Editar partida</span><button type="button" class="text carpeta-alternar" data-action="alternar-carpetas-presupuesto">Plegar todo</button></div><div id="partidas-presupuesto">'+vistaPartidasPresupuesto(r,filtro,edicion,cuentas,ultimoReal,ordenEdicion,busqueda,categoria,subgrupo,cerradas)+'</div><button class="secondary wide" data-action="config" data-section="mensual">Configurar presupuesto</button><button class="secondary wide" data-action="'+(r.cerrado?'reabrir':'cerrar')+'">'+(r.cerrado?'Reabrir mes':'Revisar y cerrar mes')+'</button></div>';
 }
-export function vistaPartidasPresupuesto(r,filtro,edicion=null,cuentas=[],ultimoReal=null,ordenEdicion=null,busqueda='',categoria='todos'){
- const filas=filasPresupuesto(r,filtro,busqueda,categoria);
- const traspaso=mostrarTraspaso(filtro,busqueda,categoria,r),ahorro=mostrarAhorro(r,filtro,busqueda,categoria);
+export function vistaPartidasPresupuesto(r,filtro,edicion=null,cuentas=[],ultimoReal=null,ordenEdicion=null,busqueda='',categoria='todos',subgrupo='todos',cerradas=new Set()){
+ const filas=filasPresupuesto(r,filtro,busqueda,categoria,subgrupo);
+ const traspaso=mostrarTraspaso(filtro,busqueda,categoria,r,subgrupo),ahorro=mostrarAhorro(r,filtro,busqueda,categoria,subgrupo);
  const orden=filtro==='rapido'||filtro==='disfrute'?ordenGrupoRapido:ordenGrupo;
  const grupos=[...new Set([...filas.map(grupoVisual),...(traspaso?['Ingresos']:[])])].sort((a,b)=>orden(a)-orden(b));
  return (grupos.length?grupos.map(g=>{
@@ -48,14 +50,19 @@ export function vistaPartidasPresupuesto(r,filtro,edicion=null,cuentas=[],ultimo
  const guardando=Boolean(ordenEdicion?.guardando);
  const visibles=ordenando?ordenEdicion.ids.map(id=>grupo.find(p=>p.id_partida===id)).filter(Boolean):grupo;
  const controles=ordenando?'<div class="orden-controles"><button class="text" data-action="cancelar-orden" '+(guardando?'disabled':'')+'>Cancelar</button><button class="secondary" data-action="guardar-orden" '+(guardando?'disabled':'')+'>'+(guardando?'Guardando…':'Guardar')+'</button></div>':grupo.length>1&&!ordenEdicion?'<button class="text ordenar-grupo" data-action="ordenar-grupo" data-grupo="'+esc(g)+'">Ordenar</button>':'';
- return '<article class="card compact"><div class="budget-group-header"><h3 class="group-title">'+esc(etiquetaGrupoVisual(g,r.partidas))+'</h3>'+controles+'</div>'+(ordenando?'<div class="muted small orden-ayuda">Sube o baja las partidas y guarda el orden.</div>':'')+visibles.map((p,i)=>{
+ const renderFila=(p,i)=>{
  const realBloqueado=r.cerrado||r.mes>monthOf(today())?'disabled':'';
  const activo=Boolean(edicion&&edicion.idPartida===p.id_partida);
  const estado=p.cantidad?(p.es_recibo_fijo||p.restante===0?(p.tipo==='ingreso'?'Cobrado':'Pagado'):'Parcial'):null;
  const accionesNormales='<button class="budget-icon coin-btn" data-action="real-partida" data-modo="monedas" data-id="'+esc(p.id_partida)+'" '+realBloqueado+' aria-expanded="'+(activo&&edicion.modo==='monedas')+'" aria-label="Registrar '+(p.tipo==='ingreso'?'cobro':'pago')+' de '+esc(p.partida)+'">'+icon('coins')+'</button><button class="budget-icon pencil-btn" data-action="real-partida" data-modo="lapiz" data-id="'+esc(p.id_partida)+'" '+(r.cerrado?'disabled':'')+' aria-expanded="'+(activo&&edicion.modo==='lapiz')+'" aria-label="Editar partida '+esc(p.partida)+'">'+icon('pencil')+'</button>';
  const acciones=ordenando?[-1,1].map(d=>'<button class="budget-icon orden-flecha" data-action="mover-partida" data-direccion="'+d+'" data-id="'+esc(p.id_partida)+'" '+(guardando||(d===-1?i===0:i===visibles.length-1)?'disabled':'')+' aria-label="'+(d===-1?'Subir ':'Bajar ')+esc(p.partida)+'">'+(d===-1?'↑':'↓')+'</button>').join(''):accionesNormales;
  const editor=activo&&!ordenando?(edicion.modo==='lapiz'?editorLapiz(r,p,cuentas,edicion.idMovimiento):editorReal(r,p,cuentas,edicion.idMovimiento,edicion.modo)):'';
- return '<div class="budget-row"><div class="budget-head"><span class="budget-name-extra">'+esc(p.partida)+(p.subtipo?'<span class="chip">'+esc(p.subtipo)+'</span>':'')+(p.origen==='manual'?'<span class="chip">Ajustado</span>':'')+(estado?'<span class="chip">'+estado+'</span>':'')+(p.id_partida===ultimoReal?'<span class="chip">Real guardado</span>':'')+'</span><div class="budget-actions">'+acciones+'</div></div><div class="budget-numbers"><div><small>Previsto</small><b>'+euro(p.previsto)+'</b></div><div><small>Real</small><b>'+(p.cantidad?euro(p.real):'—')+'</b></div><div><small>Desv.</small><b class="'+(p.cantidad||r.cerrado?p.desviacionCent<0?'negative':p.desviacionCent>0?'positive':'':'')+'">'+(p.cantidad||r.cerrado?signed(p.desviacionCent):'—')+'</b></div><div><small>Pendiente</small><b>'+euro(p.restante)+'</b></div></div>'+editor+'</div>';
-  }).join('')+(traspaso&&g==='Ingresos'?filaTraspasos(r,'entrada',Boolean(ordenEdicion),edicion):'')+'</article>';}).join(''):'')
- +(ahorro?tarjetaAhorro(r,Boolean(ordenEdicion),edicion):'')+(!grupos.length&&!ahorro?'<article class="card"><div class="empty">No hay partidas en este filtro.</div></article>':'');
+ return '<div class="budget-row"><div class="budget-head"><span class="budget-name-extra">'+esc(p.partida)+(ordenando&&p.subtipo?'<span class="chip">'+esc(p.subtipo)+'</span>':'')+(p.origen==='manual'?'<span class="chip">Ajustado</span>':'')+(estado?'<span class="chip">'+estado+'</span>':'')+(p.id_partida===ultimoReal?'<span class="chip">Real guardado</span>':'')+'</span><div class="budget-actions">'+acciones+'</div></div><div class="budget-numbers"><div><small>Previsto</small><b>'+euro(p.previsto)+'</b></div><div><small>Real</small><b>'+(p.cantidad?euro(p.real):'—')+'</b></div><div><small>Desv.</small><b class="'+(p.cantidad||r.cerrado?p.desviacionCent<0?'negative':p.desviacionCent>0?'positive':'':'')+'">'+(p.cantidad||r.cerrado?signed(p.desviacionCent):'—')+'</b></div><div><small>Pendiente</small><b>'+euro(p.restante)+'</b></div></div>'+editor+'</div>';
+  };
+ const entrada=traspaso&&g==='Ingresos';
+ const valor=totalCarpeta(grupo,filtro)+(entrada?(filtro==='pendientes'?r.traspasoEntradaPendiente||0:r.traspasoEntradaPrevisto||0):0);
+ const contenido=(ordenando?controles+'<div class="muted small orden-ayuda">Sube o baja las partidas y guarda el orden. No cambia su subgrupo.</div>'+visibles.map(renderFila).join(''):contenidoSubgrupos(g,grupo,filtro,renderFila,cerradas,edicion?.idPartida))+(entrada?filaTraspasos(r,'entrada',Boolean(ordenEdicion),edicion):'');
+ return carpetaPresupuesto({grupo:g,titulo:etiquetaGrupoVisual(g,r.partidas),valor,filtro,contenido,controles:ordenando?'':controles,cerradas,forzarAbierta:ordenando||Boolean(edicion?.idPartida&&grupo.some(p=>edicion.idPartida===p.id_partida))||(entrada&&edicion?.direccionTraspaso==='entrada')});
+ }).join(''):'')
+ +(ahorro?carpetaPresupuesto({grupo:'Ahorro del mes',titulo:'Ahorro del mes',valor:filtro==='pendientes'?Math.max(0,(r.objetivoAhorroMes??r.objetivo??0)-(r.aportado||0)):(r.objetivoAhorroMes??r.objetivo??0),filtro,contenido:filaTraspasos(r,'ahorro',Boolean(ordenEdicion),edicion),cerradas,forzarAbierta:edicion?.direccionTraspaso==='ahorro'}):'')+(!grupos.length&&!ahorro?'<article class="card"><div class="empty">No hay partidas en este filtro.</div></article>':'');
 }

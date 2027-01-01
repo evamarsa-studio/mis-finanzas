@@ -19,22 +19,48 @@ export const ordenGrupo=g=>({'Ingresos':0,'Deuda':1,'Gastos fijos':2,'Disfrute':
 const normalizar=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 export const esRegistroRapido=p=>p.tipo==='gasto'&&(p.grupo==='Disfrute'||p.grupo==='Variables'||['supermercado','gasolina','vaper','otros gastos','otros gastos de pagos'].includes(normalizar(p.partida??p.nombre)));
 export const ordenGrupoRapido=g=>({'Disfrute':0,'Gastos fijos':1,'Gastos extraordinarios':2})[g]??3;
-export function coincidePartida(p,busqueda='',categoria='todos'){
+// Las categorías de destino son opcionales. Un nombre común permite buscar el
+// mismo subgrupo en varias tarjetas sin modificar la naturaleza contable.
+function grupoIngreso(p){
+ if(p.tipo!=='ingreso'||p.es_traspaso)return '';
+ if(p.grupo==='Ingresos para ahorro')return p.nombre_grupo&&p.nombre_grupo!==p.grupo?p.nombre_grupo:'Ingresos destinados al ahorro';
+ if(p.grupo==='Ingresos')return p.nombre_grupo&&p.nombre_grupo!==p.grupo?p.nombre_grupo:'Ingresos habituales';
+ return p.nombre_grupo||p.grupo||'';
+}
+export const nombreSubgrupo=p=>p.subtipo||grupoIngreso(p)||'';
+export const claveSubgrupo=p=>nombreSubgrupo(p)?'sub:'+normalizar(nombreSubgrupo(p)):'sin-subgrupo';
+// Un ingreso conserva también su conjunto de origen, aunque tenga un subgrupo.
+export const nombreSeccionSubgrupo=p=>grupoIngreso(p)&&p.subtipo?grupoIngreso(p)+' · '+p.subtipo:nombreSubgrupo(p);
+export const claveSeccionSubgrupo=p=>grupoIngreso(p)&&p.subtipo?'ingreso:'+JSON.stringify([p.grupo,claveSubgrupo(p)]):claveSubgrupo(p);
+const claveGrupoIngreso=p=>grupoIngreso(p)?'sub:'+normalizar(grupoIngreso(p)):'';
+export function coincidePartida(p,busqueda='',categoria='todos',subgrupo='todos'){
  const grupo=grupoVisual(p);
  const tipo=p.tipo==='ingreso'?'ingresos':p.tipo==='gasto'?'gastos':'ahorro';
  if(categoria!=='todos'&&categoria!==tipo&&categoria!==grupo)return false;
- const texto=normalizar([p.partida??p.nombre,grupo,p.grupo,p.nombre_grupo,p.subtipo,tipo].join(' '));
+ if(subgrupo!=='todos'&&subgrupo!==claveSubgrupo(p)&&subgrupo!==claveGrupoIngreso(p))return false;
+ const texto=normalizar([p.partida??p.nombre,grupo,p.grupo,p.nombre_grupo,p.subtipo,nombreSubgrupo(p),grupoIngreso(p),tipo].join(' '));
  return normalizar(busqueda).split(/\s+/).every(t=>texto.includes(t));
 }
-export function filasPresupuesto(r,filtro,busqueda='',categoria='todos'){
+export function filasPresupuesto(r,filtro,busqueda='',categoria='todos',subgrupo='todos'){
  return r.partidas.filter(p=>(p.activa_maestro&&p.activa_ejercicio||p.cantidad||p.previsto>0) &&
   (filtro==='pendientes'?p.previsto>0&&p.restante>0&&!r.cerrado:['rapido','disfrute'].includes(filtro)?esRegistroRapido(p):true) &&
-  coincidePartida(p,busqueda,categoria));
+  coincidePartida(p,busqueda,categoria,subgrupo));
 }
-export const mostrarAhorro=(r,filtro,busqueda='',categoria='todos')=>
+const partidaAhorro={partida:'Aportación al ahorro',grupo:'Ahorro del mes',tipo:'ahorro',es_traspaso:true};
+const partidaTraspaso={partida:'Traspaso entre cuentas',grupo:'Ingresos',tipo:'ingreso',es_traspaso:true};
+export const mostrarAhorro=(r,filtro,busqueda='',categoria='todos',subgrupo='todos')=>
  (filtro==='todo'||filtro==='pendientes'&&!r.cerrado&&(r.objetivoAhorroMes??r.objetivo??0)>(r.aportado||0))&&
- coincidePartida({partida:'Aportación al ahorro',grupo:'Ahorro del mes',tipo:'ahorro'},busqueda,categoria);
-export const mostrarTraspaso=(filtro,busqueda='',categoria='todos',r={})=>(filtro==='todo'||filtro==='pendientes'&&!r.cerrado&&r.traspasoEntradaPendiente>0)&&coincidePartida({partida:'Traspaso entre cuentas',grupo:'Ingresos',tipo:'ingreso'},busqueda,categoria);
+ coincidePartida(partidaAhorro,busqueda,categoria,subgrupo);
+export const mostrarTraspaso=(filtro,busqueda='',categoria='todos',r={},subgrupo='todos')=>(filtro==='todo'||filtro==='pendientes'&&!r.cerrado&&r.traspasoEntradaPendiente>0)&&coincidePartida(partidaTraspaso,busqueda,categoria,subgrupo);
+export function opcionesSubgrupos(r,categoria='todos'){
+ // Los filtros permanecen disponibles si una partida se acaba de pagar.
+ const partidas=filasPresupuesto(r,'todo','',categoria);
+ if(coincidePartida(partidaTraspaso,'',categoria))partidas.push(partidaTraspaso);
+ if(coincidePartida(partidaAhorro,'',categoria))partidas.push(partidaAhorro);
+ const opciones=new Map();
+ for(const p of partidas){const clave=claveSubgrupo(p);if(!opciones.has(clave))opciones.set(clave,nombreSubgrupo(p)||'Sin subgrupo');const ingreso=claveGrupoIngreso(p);if(ingreso&&!opciones.has(ingreso))opciones.set(ingreso,grupoIngreso(p));}
+ return [['todos','Todos los subgrupos'],...[...opciones].sort((a,b)=>a[0]==='sin-subgrupo'?1:b[0]==='sin-subgrupo'?-1:a[1].localeCompare(b[1],'es'))];
+}
 export function moverPartida(ids,id,direccion){
  const i=ids.indexOf(id),j=i+direccion;
  if(i<0||![-1,1].includes(direccion)||j<0||j>=ids.length)return ids.slice();

@@ -4,14 +4,14 @@ import {resumenMes} from './utilidades/finanzas.js';
 import {icon} from './componentes/iconos.js';
 import {vistaInicio} from './modulos/inicio/vista.js';
 import {vistaPresupuesto,vistaPartidasPresupuesto} from './modulos/presupuesto/vista.js';
-import {grupoVisual,filasPresupuesto,moverPartida,cambiosOrden,guardarOrden} from './modulos/presupuesto/orden.js';
+import {grupoVisual,filasPresupuesto,moverPartida,cambiosOrden,guardarOrden,opcionesSubgrupos} from './modulos/presupuesto/orden.js';
 import {datosReal} from './modulos/presupuesto/real.js';
 import {vistaMovimientos} from './modulos/movimientos/vista.js';
 import {vistaAhorro} from './modulos/ahorro/vista.js';
 import {vistaConfiguracion} from './modulos/configuracion/vista.js';
 import * as forms from './componentes/formularios.js';
 const app=document.getElementById('app'),toast=document.getElementById('toast');
-const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',busquedaPresupuesto:'',categoriaPresupuesto:'todos',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null,ordenEdicion:null,carpetasCerradas:new Set()};
+const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',busquedaPresupuesto:'',categoriaPresupuesto:'todos',subgrupoPresupuesto:'todos',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null,ordenEdicion:null,carpetasCerradas:new Set()};
 let toastTimer;
 function notificar(mensaje){clearTimeout(toastTimer);toast.textContent=mensaje;toast.className='toast';toastTimer=setTimeout(()=>{toast.textContent='';toast.className='';},3500);}
 function mesesDisponibles(){
@@ -34,22 +34,41 @@ function selectorMes(r){
  const meses=mesesDisponibles(),indice=meses.indexOf(estado.mes),actual=monthOf(today());
  return '<div class="monthbar"><button data-action="mes-prev" '+(indice<=0?'disabled':'')+' aria-label="Mes anterior">‹</button><div class="monthlabel"><select class="month-picker" id="selector-mes" aria-label="Seleccionar mes">'+meses.map(m=>'<option value="'+m+'" '+(m===estado.mes?'selected':'')+'>'+esc(monthName(m))+'</option>').join('')+'</select><span class="status '+(r.cerrado?'closed':'')+'">'+(r.cerrado?'Cerrado':estado.mes>actual?'Futuro':'Abierto')+'</span>'+(estado.mes!==actual&&meses.includes(actual)?'<button class="today-link" data-action="ir-hoy">Volver a este mes</button>':'')+'</div><button data-action="mes-next" '+(indice>=meses.length-1?'disabled':'')+' aria-label="Mes siguiente">›</button></div>';
 }
-function render(){
+function guardarCarpetas(){
+ for(const d of app.querySelectorAll('details[data-carpeta]')){if(d.open)estado.carpetasCerradas.delete(d.dataset.carpeta);else estado.carpetasCerradas.add(d.dataset.carpeta);}
+}
+function abrirCarpetasPresupuesto(){
+ for(const clave of estado.carpetasCerradas)if(clave.startsWith('presupuesto:'))estado.carpetasCerradas.delete(clave);
+}
+function actualizarBotonCarpetas(){
+ const boton=app.querySelector('[data-action="alternar-carpetas-presupuesto"]');
+ if(!boton)return;
+ const carpetas=[...app.querySelectorAll('.carpeta-grupo')];
+ boton.disabled=!carpetas.length;boton.textContent=carpetas.some(d=>d.open)?'Plegar todo':'Desplegar todo';
+}
+function render(abrirPresupuesto=false){
  if(!getSession())return renderLogin();
  if(!estado.datos)return;
- for(const d of app.querySelectorAll('details[data-carpeta]')){if(d.open)estado.carpetasCerradas.delete(d.dataset.carpeta);else estado.carpetasCerradas.add(d.dataset.carpeta);}
+ guardarCarpetas();if(abrirPresupuesto)abrirCarpetasPresupuesto();
  const r=resumenMes(estado.datos,estado.mes);
  if(!estado.datos.ejercicios.length){app.innerHTML='<article class="card login"><h2>Sin ejercicio configurado</h2><p>Necesitas un ejercicio antes de empezar.</p><button class="secondary wide" data-action="nuevo-ejercicio">Crear ejercicio</button><button class="text wide" data-action="salir">Cerrar sesión</button></article>';return;}
  const pantalla=estado.pantalla;
- const contenido=pantalla==='inicio'?vistaInicio(r,selectorMes(r)):pantalla==='presupuesto'?vistaPresupuesto(r,estado.filtroPresupuesto,estado.edicionReal,estado.datos.cuentas,estado.ultimoReal,estado.ordenEdicion,estado.busquedaPresupuesto,estado.categoriaPresupuesto,selectorMes(r)):pantalla==='movimientos'?vistaMovimientos(estado.datos,r,estado.filtroMovimientos):pantalla==='ahorro'?vistaAhorro(estado.datos,estado.mes):vistaConfiguracion(estado.datos,r,estado.seccion,estado.ejercicioConfig,estado.mesConfig,estado.carpetasCerradas);
+ if(pantalla==='presupuesto'&&!opcionesSubgrupos(r,estado.categoriaPresupuesto).some(([v])=>v===estado.subgrupoPresupuesto))estado.subgrupoPresupuesto='todos';
+ const contenido=pantalla==='inicio'?vistaInicio(r,selectorMes(r)):pantalla==='presupuesto'?vistaPresupuesto(r,estado.filtroPresupuesto,estado.edicionReal,estado.datos.cuentas,estado.ultimoReal,estado.ordenEdicion,estado.busquedaPresupuesto,estado.categoriaPresupuesto,selectorMes(r),estado.subgrupoPresupuesto,estado.carpetasCerradas):pantalla==='movimientos'?vistaMovimientos(estado.datos,r,estado.filtroMovimientos):pantalla==='ahorro'?vistaAhorro(estado.datos,estado.mes):vistaConfiguracion(estado.datos,r,estado.seccion,estado.ejercicioConfig,estado.mesConfig,estado.carpetasCerradas);
  app.innerHTML='<header class="top"><div class="brand"><img class="brand-mark" src="./recursos/icono.svg?v=2" alt=""> Mis finanzas</div><button class="icon-btn" data-action="config" data-section="" aria-label="Configuración">'+icon('settings')+'</button></header>'+(['config','presupuesto','inicio'].includes(pantalla)?'':selectorMes(r))+(navigator.onLine?'':'<p class="offline">Sin conexión. No se pueden sincronizar nuevos movimientos.</p>')+'<section id="contenido">'+contenido+'</section>'+nav();
+ actualizarBotonCarpetas();
 }
-function ir(pantalla){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla=pantalla;if(pantalla==='presupuesto'){estado.filtroPresupuesto='todo';limpiarBusqueda();}render();window.scrollTo(0,0);}
-function limpiarBusqueda(){estado.busquedaPresupuesto='';estado.categoriaPresupuesto='todos';}
-function refrescarPartidas(){
+function ir(pantalla){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla=pantalla;if(pantalla==='presupuesto'){estado.filtroPresupuesto='todo';limpiarBusqueda();}render(pantalla==='presupuesto');window.scrollTo(0,0);}
+function limpiarBusqueda(){estado.busquedaPresupuesto='';estado.categoriaPresupuesto='todos';estado.subgrupoPresupuesto='todos';}
+function refrescarPartidas(abrir=false){
  const destino=app.querySelector('#partidas-presupuesto');if(!destino||!estado.datos)return;
+ guardarCarpetas();if(abrir)abrirCarpetasPresupuesto();
  estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;
- destino.innerHTML=vistaPartidasPresupuesto(resumenMes(estado.datos,estado.mes),estado.filtroPresupuesto,null,estado.datos.cuentas,null,null,estado.busquedaPresupuesto,estado.categoriaPresupuesto);
+ const r=resumenMes(estado.datos,estado.mes),opciones=opcionesSubgrupos(r,estado.categoriaPresupuesto),selector=app.querySelector('#subgrupo-partida-filtro');
+ if(!opciones.some(([v])=>v===estado.subgrupoPresupuesto))estado.subgrupoPresupuesto='todos';
+ if(selector)selector.innerHTML=opciones.map(([v,n])=>'<option value="'+esc(v)+'" '+(estado.subgrupoPresupuesto===v?'selected':'')+'>'+esc(n)+'</option>').join('');
+ destino.innerHTML=vistaPartidasPresupuesto(r,estado.filtroPresupuesto,null,estado.datos.cuentas,null,null,estado.busquedaPresupuesto,estado.categoriaPresupuesto,estado.subgrupoPresupuesto,estado.carpetasCerradas);
+ actualizarBotonCarpetas();
 }
 function mesNuevo(mes){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.mes=mes;render();window.scrollTo(0,0);}
 function exportar(){
@@ -58,20 +77,27 @@ function exportar(){
  const lineas=[['Fecha','Tipo','Cuenta','Cuenta destino','Partida','Importe','Descripción'],...m.map(v=>[v.fecha,v.tipo,c.get(v.id_cuenta),c.get(v.id_cuenta_destino),p.get(v.id_partida),String(v.importe).replace('.',','),v.descripcion])].map(r=>r.map(fuga).join(';')).join('\r\n');
  const blob=new Blob(['\ufeff'+lineas],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='movimientos-'+anio+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-app.addEventListener('input',e=>{if(e.target.id==='buscar-partida'){if(estado.ordenEdicion?.guardando){e.target.value=estado.busquedaPresupuesto;return;}estado.busquedaPresupuesto=e.target.value;refrescarPartidas();}});
-app.addEventListener('change',e=>{if(estado.ordenEdicion?.guardando){if(e.target.id==='selector-mes')e.target.value=estado.mes;return;}if(e.target.id==='selector-mes')mesNuevo(e.target.value);if(e.target.id==='ejercicio-config'){estado.ejercicioConfig=Number(e.target.value);render();}if(e.target.id==='mes-config'){estado.mesConfig=Number(e.target.value);render();}if(e.target.id==='categoria-partida'){estado.categoriaPresupuesto=e.target.value;refrescarPartidas();}if(e.target.id==='filtro-movimientos'){estado.filtroMovimientos=e.target.value;render();}});
+app.addEventListener('input',e=>{if(e.target.id==='buscar-partida'){if(estado.ordenEdicion?.guardando){e.target.value=estado.busquedaPresupuesto;return;}estado.busquedaPresupuesto=e.target.value;refrescarPartidas(true);}});
+app.addEventListener('change',e=>{if(estado.ordenEdicion?.guardando){if(e.target.id==='selector-mes')e.target.value=estado.mes;return;}if(e.target.id==='selector-mes')mesNuevo(e.target.value);if(e.target.id==='ejercicio-config'){estado.ejercicioConfig=Number(e.target.value);render();}if(e.target.id==='mes-config'){estado.mesConfig=Number(e.target.value);render();}if(e.target.id==='categoria-partida'){estado.categoriaPresupuesto=e.target.value;estado.subgrupoPresupuesto='todos';refrescarPartidas(true);}if(e.target.id==='subgrupo-partida-filtro'){estado.subgrupoPresupuesto=e.target.value;refrescarPartidas(true);}if(e.target.id==='filtro-movimientos'){estado.filtroMovimientos=e.target.value;render();}});
+app.addEventListener('toggle',e=>{if(e.target.matches?.('.carpeta-grupo'))actualizarBotonCarpetas();},true);
 app.addEventListener('click',async e=>{
  const btn=e.target.closest('[data-action]');if(!btn||btn.disabled||estado.ordenEdicion?.guardando)return;
  const a=btn.dataset.action,id=btn.dataset.id,r=estado.datos?resumenMes(estado.datos,estado.mes):null;
  try{
   if(a==='nav')ir(btn.dataset.tab);
-  else if(a==='pendientes'){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla='presupuesto';estado.filtroPresupuesto='pendientes';limpiarBusqueda();render();window.scrollTo(0,0);}
-  else if(a==='filtro-presupuesto'){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.filtroPresupuesto=btn.dataset.value;limpiarBusqueda();render();}
+  else if(a==='pendientes'){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla='presupuesto';estado.filtroPresupuesto='pendientes';limpiarBusqueda();render(true);window.scrollTo(0,0);}
+  else if(a==='filtro-presupuesto'){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.filtroPresupuesto=btn.dataset.value;limpiarBusqueda();render(true);}
   else if(a==='mes-prev'||a==='mes-next'){const m=shiftMonth(estado.mes,a==='mes-prev'?-1:1);if(mesesDisponibles().includes(m))mesNuevo(m);}
   else if(a==='ir-hoy')mesNuevo(monthOf(today()));
   else if(a==='ir-mes'){estado.pantalla='presupuesto';mesNuevo(btn.dataset.month);}
+  else if(a==='alternar-carpetas-presupuesto'){
+   const grupos=[...app.querySelectorAll('.carpeta-grupo')],abrir=!grupos.some(d=>d.open);
+   if(estado.ordenEdicion||estado.edicionReal){notificar('Termina la edición para plegar las carpetas.');return;}
+   for(const d of app.querySelectorAll('#partidas-presupuesto details[data-carpeta]'))d.open=abrir;
+   guardarCarpetas();actualizarBotonCarpetas();
+  }
   else if(a==='ordenar-grupo'){
-   const grupo=btn.dataset.grupo,ids=filasPresupuesto(r,estado.filtroPresupuesto,estado.busquedaPresupuesto,estado.categoriaPresupuesto).filter(p=>grupoVisual(p)===grupo).map(p=>p.id_partida);
+   const grupo=btn.dataset.grupo,ids=filasPresupuesto(r,estado.filtroPresupuesto,estado.busquedaPresupuesto,estado.categoriaPresupuesto,estado.subgrupoPresupuesto).filter(p=>grupoVisual(p)===grupo).map(p=>p.id_partida);
    if(ids.length<2)return;
    estado.edicionReal=null;estado.ordenEdicion={grupo,original:ids,ids:ids.slice(),guardando:false};render();
   }

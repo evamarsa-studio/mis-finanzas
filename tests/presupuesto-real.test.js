@@ -232,3 +232,55 @@ test('extraordinario a cero permite editar el previsto y registrar el real por s
  const ajustado={...pp,previsto:15000,restante:15000,pendiente_previsto:150};
  assert.equal(prepararReal(rr,ajustado,cuentas,null,fechaActual,'monedas').importe,150);
 });
+
+test('subgrupos: el mismo nombre filtra gastos habituales y extraordinarios sin mezclar partidas',()=>{
+ const partidas=[
+  {...p,id_partida:'luz',partida:'Luz',subtipo:'Vivienda'},
+  {...p,id_partida:'seguro',partida:'Seguro coche',subtipo:'Vehículo',previsto:2500,restante:2500},
+  {...p,id_partida:'gasolina',partida:'Gasolina',grupo:'Variables',subtipo:'Vehículo',previsto:5000,restante:3000,cantidad:1,real:2000},
+  {...p,id_partida:'mantenimiento',partida:'Mantenimiento coche',grupo:'Extraordinarios',subtipo:'Vehiculo',previsto:15000,restante:15000},
+  {...p,id_partida:'vet',partida:'Veterinario Lucy',grupo:'Extraordinarios',subtipo:'Lucy',previsto:0,restante:0}
+ ];
+ const rr={...r,partidas,objetivoAhorroMes:30000};
+ const html=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','todos','','sub:vehiculo');
+ assert.equal((html.match(/<option value="sub:vehiculo"/g)||[]).length,1);
+ for(const id of ['seguro','gasolina','mantenimiento'])assert.match(html,new RegExp('data-modo="monedas" data-id="'+id+'"'));
+ assert.doesNotMatch(html,/data-id="luz"|data-id="vet"|Aportación al ahorro<\/span>/);
+ assert.match(html,/class="carpeta-subtitulo">Vehículo<\/span>/);
+ assert.ok(html.includes('<small>Previsto</small><b>'+euro(7500)));
+ assert.ok(html.includes('<small>Previsto</small><b>'+euro(15000)));
+ const pendientes=vistaPresupuesto(rr,'pendientes',null,cuentas,null,null,'','Gastos fijos','','sub:vehiculo');
+ assert.match(pendientes,/data-id="gasolina"/);assert.match(pendientes,/data-id="seguro"/);
+ assert.doesNotMatch(pendientes,/data-id="mantenimiento"/);assert.ok(pendientes.includes('<small>Pendiente</small><b>'+euro(5500)));
+ const rapido=vistaPresupuesto(rr,'rapido',null,cuentas,null,null,'','todos','','sub:vehiculo');
+ assert.match(rapido,/data-id="gasolina"/);assert.doesNotMatch(rapido,/data-id="seguro"|data-id="mantenimiento"/);
+ const busqueda=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'mantenimiento','todos','','sub:vehiculo');
+ assert.match(busqueda,/data-id="mantenimiento"/);assert.doesNotMatch(busqueda,/data-id="gasolina"/);
+ const cabecera=h=>h.split('<section class="presupuesto-cabecera"')[1].split('</section>')[0];
+ assert.equal(cabecera(html),cabecera(vistaPresupuesto(rr,'todo',null,cuentas)));
+});
+
+test('carpetas plegadas mantienen sus totales; un editor abre sus carpetas sin duplicar partidas',()=>{
+ const rr={...r,partidas:[{...p,subtipo:'Vivienda'},{...p,id_partida:'agua',partida:'Agua',subtipo:'Vivienda'}]};
+ const cerradas=new Set(['presupuesto:["Gastos fijos"]','presupuesto:["Gastos fijos","sub:vivienda"]','presupuesto:["Ahorro del mes"]']);
+ const html=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','todos','','todos',cerradas);
+ assert.match(html,/class="carpeta-grupo" data-carpeta="presupuesto:\[&quot;Gastos fijos&quot;\]" >/);
+ assert.match(html,/class="carpeta-subgrupo" data-carpeta="presupuesto:\[&quot;Gastos fijos&quot;,&quot;sub:vivienda&quot;\]" >/);
+ assert.ok(html.includes(euro(16000)));
+ assert.match(html,/data-action="alternar-carpetas-presupuesto"/);
+ assert.equal((html.match(/data-modo="monedas" data-id="luz"/g)||[]).length,1);
+ const edit=vistaPresupuesto(rr,'todo',{modo:'lapiz',idPartida:'luz'},cuentas,null,null,'','todos','','todos',cerradas);
+ assert.match(edit,/class="carpeta-grupo" data-carpeta="presupuesto:\[&quot;Gastos fijos&quot;\]" open>/);
+ assert.match(edit,/class="carpeta-subgrupo" data-carpeta="presupuesto:\[&quot;Gastos fijos&quot;,&quot;sub:vivienda&quot;\]" open>/);
+ assert.match(edit,/data-previsto-form data-id="luz"/);
+});
+
+test('ingresos: habituales y destinados al ahorro conservan sus carpetas dentro de una única tarjeta',()=>{
+ const rr={...r,partidas:[{...p,id_partida:'nom',tipo:'ingreso',grupo:'Ingresos',partida:'Nómina',subtipo:'Trabajo'},{...p,id_partida:'extra',tipo:'ingreso',grupo:'Ingresos para ahorro',partida:'Paga extra',subtipo:'Trabajo'}]};
+ const html=vistaPresupuesto(rr,'todo',null,cuentas);
+ assert.equal((html.match(/<h3 class="group-title">Ingresos<\/h3>/g)||[]).length,1);
+ assert.match(html,/carpeta-subtitulo">Ingresos habituales · Trabajo/);
+ assert.match(html,/carpeta-subtitulo">Ingresos destinados al ahorro · Trabajo/);
+ const soloAhorro=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','Ingresos','','sub:ingresos destinados al ahorro');
+ assert.match(soloAhorro,/data-id="extra"/);assert.doesNotMatch(soloAhorro,/data-id="nom"|Traspaso entre cuentas<\/span>/);
+});
