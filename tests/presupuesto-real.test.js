@@ -209,3 +209,13 @@ test('resultado: las tres cifras principales son los totales estimados, sin mezc
  const ahorro=vistaPresupuesto({...rr,salidasTotales:348000,salidasAhorroPagos:30000},'todo',null,cuentas);
  assert.ok(ahorro.includes('Ahorro aportado</span><strong class="negative">'+euro(-30000)));
 });
+
+test('el selector de mes y las tres tarjetas comparten una cabecera exclusiva de presupuesto',()=>{
+ const selector='<div class="monthbar"><select id="selector-mes"><option>Enero de 2030</option></select></div>';
+ const html=vistaPresupuesto(r,'todo',null,cuentas,null,null,'','todos',selector);
+ const cabecera=html.split('<section class="presupuesto-cabecera"')[1].split('</section>')[0];
+ assert.ok(cabecera.includes(selector));
+ for(const titulo of ['Ingresos','Gastos','Resultado'])assert.ok(cabecera.includes('<h3>'+titulo+'</h3>'));
+ assert.doesNotMatch(cabecera,/Presupuesto del mes/);
+ assert.equal((html.match(/id="selector-mes"/g)||[]).length,1);
+});
