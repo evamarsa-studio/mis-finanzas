@@ -1,13 +1,18 @@
 import {euro,esc,signed,dateLabel,cent} from '../../utilidades/formato.js';
 import {icon} from '../../componentes/iconos.js';
 const tono=n=>n<0?'negative':n>0?'positive':'';
+// La cabecera y la partida de traspaso comparten las mismas cifras.
+export function totalesTraspaso(r,direccion){
+ const ahorro=direccion==='ahorro';
+ const previsto=ahorro?(r.objetivoAhorroMes??r.objetivo??0):(r.traspasoEntradaPrevisto||0);
+ const real=ahorro?(r.aportado||0):(r.traspasosEntradaTotal||0);
+ return {previsto,real,restante:r.cerrado?0:Math.max(0,previsto-real),desviacion:real-previsto};
+}
 // Son filas del presupuesto calculadas desde el movimiento único de traspaso.
 export function filaTraspasos(r,direccion,ordenando=false,edicion=null){
  const ahorro=direccion==='ahorro';
  const movimientos=(ahorro?r.traspasosAhorro:r.traspasosEntrada)||[];
- const previo=ahorro?(r.objetivoAhorroMes??r.objetivo??0):(r.traspasoEntradaPrevisto||0);
- const real=ahorro?(r.aportado||0):(r.traspasosEntradaTotal||0);
- const resta=r.cerrado?0:Math.max(0,previo-real),desv=real-previo;
+ const {previsto:previo,real,restante:resta,desviacion:desv}=totalesTraspaso(r,direccion);
  const titulo=ahorro?'Aportación al ahorro':'Traspaso entre cuentas';
  const bloquear=r.cerrado||r.futuro;
  const ajustado=ahorro?r.ahorroAjustado:r.entradaAjustada;

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {prepararReal,datosReal,editorReal} from '../src/modulos/presupuesto/real.js';
 import {vistaPresupuesto,totalesCuadroMando} from '../src/modulos/presupuesto/vista.js';
 import {grupoVisual,moverPartida,cambiosOrden,guardarOrden,cambiosOrdenCarpetas,rangosCarpetas,claveOrdenCarpeta,ordenarSecciones} from '../src/modulos/presupuesto/orden.js';
-import {euro} from '../src/utilidades/formato.js';
+import {euro,signed} from '../src/utilidades/formato.js';
+import {totalCarpeta} from '../src/modulos/presupuesto/carpetas.js';
 import {bloquesPresupuesto} from '../src/modulos/configuracion/vista.js';
 const mes='2020-01-01',fechaActual='2020-01-20',cuentas=[{id:'p',tipo:'pagos',nombre:'Cuenta normal',activa:true},{id:'a',tipo:'ahorro',nombre:'Ahorro',activa:true}];
 const p={id_partida:'luz',partida:'Luz',tipo:'gasto',grupo:'Fijos',es_recibo_fijo:true,importe_previsto:80,pendiente_previsto:80,previsto:8000,real:0,restante:8000,cantidad:0,activa_maestro:true,activa_ejercicio:true,desviacionCent:8000};
@@ -328,4 +329,38 @@ test('orden de carpetas guardado en el maestro incluye partidas ocultas y se man
  const interior=cambiosOrden(ordenadas.filter(p=>p.subtipo==='Vivienda'),['a','c'],['c','a']);
  assert.deepEqual(interior.map(p=>p.id),['c','a']);
  assert.deepEqual(cambiosOrdenCarpetas(maestras,['sub:vivienda','sub:telecomunicaciones'],['sub:vivienda','sub:telecomunicaciones']),[]);
+});
+
+test('totales de las carpetas: suma previsto, real, pendiente y desviaciones informadas, sin contar como ahorro un impago',()=>{
+ const partidas=[
+  {...p,subtipo:'Vivienda',previsto:8000,real:10000,restante:0,desviacionCent:-2000,cantidad:1},
+  {...p,id_partida:'agua',partida:'Agua',subtipo:'Vivienda',previsto:3000,real:0,restante:3000,desviacionCent:3000,cantidad:0},
+  {...p,id_partida:'coche',partida:'Seguro coche',subtipo:'Vehículo',previsto:2500,real:2000,restante:0,desviacionCent:500,cantidad:1}
+ ];
+ assert.deepEqual(totalCarpeta(partidas),{previsto:13500,real:12000,restante:3000,desviacion:-1500});
+ assert.deepEqual(totalCarpeta([partidas[1]]),{previsto:3000,real:0,restante:3000,desviacion:null});
+ assert.deepEqual(totalCarpeta(partidas.map(p=>({...p,restante:0})),true),{previsto:13500,real:12000,restante:0,desviacion:1500});
+ const rr={...r,partidas},cerradas=new Set(['presupuesto:["Gastos fijos"]','presupuesto:["Gastos fijos","sub:vivienda"]']);
+ const html=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','todos','','todos',cerradas);
+ const principal=[...html.matchAll(/<summary class="carpeta-cabecera">[\s\S]*?<\/summary>/g)].map(m=>m[0]).find(s=>s.includes(">Gastos fijos</h3>"));
+ for(const [etiqueta,valor] of [['Previsto',13500],['Real',12000],['Pendiente',3000]])assert.ok(principal.includes('<small>'+etiqueta+'</small><b>'+euro(valor)));
+ assert.ok(principal.includes('<small>Desv.</small><b class="negative">'+signed(-1500)));
+ const vivienda=html.match(/<summary>[^]*?<span class="carpeta-subtitulo">Vivienda<\/span>[^]*?<\/summary>/)[0];
+ assert.ok(vivienda.includes('<small>Previsto</small><b>'+euro(11000)));
+ assert.ok(vivienda.includes('<small>Real</small><b>'+euro(10000)));
+ assert.ok(vivienda.includes('<small>Pendiente</small><b>'+euro(3000)));
+});
+test('totales de las carpetas de ingresos y ahorro incluyen sus traspasos una sola vez',()=>{
+ const nom={...p,tipo:'ingreso',grupo:'Ingresos',id_partida:'nom',partida:'Nómina',previsto:250000,real:250000,restante:0,cantidad:1,desviacionCent:0};
+ const rr={...r,partidas:[nom],traspasoEntradaPrevisto:60000,traspasosEntradaTotal:50000,traspasoEntradaPendiente:10000,objetivoAhorroMes:30000,aportado:10000};
+ const html=vistaPresupuesto(rr,'todo',null,cuentas);
+ const cabeceras=[...html.matchAll(/<summary class="carpeta-cabecera">[\s\S]*?<\/summary>/g)].map(m=>m[0]);
+ const ingresos=cabeceras.find(x=>x.includes('>Ingresos</h3>')),ahorro=cabeceras.find(x=>x.includes('>Ahorro del mes</h3>'));
+ assert.ok(ingresos.includes('<small>Previsto</small><b>'+euro(310000)));
+ assert.ok(ingresos.includes('<small>Real</small><b>'+euro(300000)));
+ assert.ok(ingresos.includes('<small>Desv.</small><b class="negative">'+signed(-10000)));
+ assert.ok(ingresos.includes('<small>Pendiente</small><b>'+euro(10000)));
+ assert.ok(ahorro.includes('<small>Previsto</small><b>'+euro(30000)));
+ assert.ok(ahorro.includes('<small>Real</small><b>'+euro(10000)));
+ assert.ok(ahorro.includes('<small>Pendiente</small><b>'+euro(20000)));
 });

@@ -2,8 +2,8 @@ import {euro,esc,signed,monthOf,today} from '../../utilidades/formato.js';
 import {editorReal,editorLapiz} from './real.js';
 import {icon} from '../../componentes/iconos.js';
 import {grupoVisual,etiquetaGrupoVisual,ordenGrupo,ordenGrupoRapido,filasPresupuesto,mostrarAhorro,mostrarTraspaso,opcionesSubgrupos} from './orden.js';
-import {filaTraspasos} from './traspasos.js';
-import {carpetaPresupuesto,contenidoSubgrupos,totalCarpeta} from './carpetas.js';
+import {filaTraspasos,totalesTraspaso} from './traspasos.js';
+import {carpetaPresupuesto,contenidoSubgrupos,totalCarpeta,sumarTotales} from './carpetas.js';
 export {grupoVisual} from './orden.js';
 const importeResumen=(v,gasto=false)=>{const n=Number(v)||0;return gasto&&n!==0?-n:n;};
 function filaResumen(etiqueta,valor,principal=false){
@@ -64,9 +64,9 @@ export function vistaPartidasPresupuesto(r,filtro,edicion=null,cuentas=[],ultimo
  return controles+(ordenando?'<div class="muted small orden-ayuda">Sube o baja las partidas dentro de esta carpeta y guarda el orden.</div>':'')+visibles.map(renderFila).join('');
  };
  const entrada=traspaso&&g==='Ingresos';
- const valor=totalCarpeta(grupo,filtro)+(entrada?(filtro==='pendientes'?r.traspasoEntradaPendiente||0:r.traspasoEntradaPrevisto||0):0);
- const contenido=contenidoSubgrupos(g,grupo,filtro,renderSeccion,cerradas,edicion?.idPartida,ordenandoGrupo?ordenEdicion:null,!ordenEdicion)+(entrada?filaTraspasos(r,'entrada',Boolean(ordenEdicion),edicion):'');
- return carpetaPresupuesto({grupo:g,titulo:etiquetaGrupoVisual(g,r.partidas),valor,filtro,contenido,cerradas,forzarAbierta:ordenandoGrupo||Boolean(edicion?.idPartida&&grupo.some(p=>edicion.idPartida===p.id_partida))||(entrada&&edicion?.direccionTraspaso==='entrada')});
+ const totales=entrada?sumarTotales(totalCarpeta(grupo,r.cerrado),totalesTraspaso(r,'entrada')):totalCarpeta(grupo,r.cerrado);
+ const contenido=contenidoSubgrupos(g,grupo,filtro,renderSeccion,cerradas,edicion?.idPartida,ordenandoGrupo?ordenEdicion:null,!ordenEdicion,r.cerrado)+(entrada?filaTraspasos(r,'entrada',Boolean(ordenEdicion),edicion):'');
+ return carpetaPresupuesto({grupo:g,titulo:etiquetaGrupoVisual(g,r.partidas),totales,contenido,cerradas,forzarAbierta:ordenandoGrupo||Boolean(edicion?.idPartida&&grupo.some(p=>edicion.idPartida===p.id_partida))||(entrada&&edicion?.direccionTraspaso==='entrada')});
  }).join(''):'')
- +(ahorro?carpetaPresupuesto({grupo:'Ahorro del mes',titulo:'Ahorro del mes',valor:filtro==='pendientes'?Math.max(0,(r.objetivoAhorroMes??r.objetivo??0)-(r.aportado||0)):(r.objetivoAhorroMes??r.objetivo??0),filtro,contenido:filaTraspasos(r,'ahorro',Boolean(ordenEdicion),edicion),cerradas,forzarAbierta:edicion?.direccionTraspaso==='ahorro'}):'')+(!grupos.length&&!ahorro?'<article class="card"><div class="empty">No hay partidas en este filtro.</div></article>':'');
+ +(ahorro?carpetaPresupuesto({grupo:'Ahorro del mes',titulo:'Ahorro del mes',totales:totalesTraspaso(r,'ahorro'),contenido:filaTraspasos(r,'ahorro',Boolean(ordenEdicion),edicion),cerradas,forzarAbierta:edicion?.direccionTraspaso==='ahorro'}):'')+(!grupos.length&&!ahorro?'<article class="card"><div class="empty">No hay partidas en este filtro.</div></article>':'');
 }
