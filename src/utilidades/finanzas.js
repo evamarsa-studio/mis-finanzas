@@ -1,0 +1,36 @@
+import {cent,monthOf,shiftMonth,today} from './formato.js';
+/** Las vistas de Supabase son la fuente del real; todos los cálculos de interfaz usan céntimos. */
+export function resumenMes(datos,mes){
+ const fila=datos.vista_resumen_mensual.find(r=>r.mes===mes);
+ const cuentas=datos.vista_saldos_mensuales.filter(c=>c.mes===mes).map(c=>({...c,saldo:cent(c.saldo_registrado)}));
+ const partidas=datos.vista_control_mensual.filter(r=>r.mes===mes).map(r=>({...r,previsto:cent(r.importe_previsto),real:cent(r.importe_real),restante:cent(r.pendiente_previsto),desviacionCent:cent(r.desviacion),cantidad:Number(r.numero_movimientos)})).sort((a,b)=>a.orden-b.orden);
+ const movimientos=datos.movimientos.filter(m=>monthOf(m.fecha)===mes);
+ const tipos=new Map(datos.cuentas.map(c=>[c.id,c.tipo]));
+ const aportado=movimientos.filter(m=>m.tipo==='traspaso'&&tipos.get(m.id_cuenta_destino)==='ahorro'&&tipos.get(m.id_cuenta)!=='ahorro').reduce((s,m)=>s+cent(m.importe),0);
+ const ejercicio=datos.ejercicios.find(e=>e.anio===Number(mes.slice(0,4)));
+ const saldoPagos=cent(fila?.saldo_pagos), gastosPendientes=cent(fila?.gastos_pendientes);
+ return {mes,ejercicio,cuentas,partidas,movimientos,cerrado:!!fila?.cerrado,
+  objetivo:cent(fila?.objetivo_traspaso_mensual),saldoPagos,saldoAhorro:cent(fila?.saldo_ahorro),
+  ingresosPrevistos:cent(fila?.ingresos_previstos),gastosPrevistos:cent(fila?.gastos_previstos),
+  ingresosReales:cent(fila?.ingresos_reales),gastosReales:cent(fila?.gastos_reales),
+  gastosPendientes,ingresosPendientes:cent(fila?.ingresos_pendientes),
+  dineroLibre:saldoPagos-gastosPendientes,ahorroNeto:cent(fila?.ahorro_neto_real),aportado};
+}
+export function anual(datos,anio,ahora=today()){
+ const mesInicial=anio+'-01-01',base=datos.vista_saldos_mensuales.filter(c=>c.mes===mesInicial);
+ let saldoPrevisto=base.filter(c=>c.tipo==='ahorro').reduce((s,c)=>s+cent(c.saldo_inicio),0);
+ let efectivoInicial=base.filter(c=>c.tipo==='pagos').reduce((s,c)=>s+cent(c.saldo_inicio),0),proyeccion=saldoPrevisto;
+ const ejercicio=datos.ejercicios.find(e=>e.anio===Number(anio)),inicio=monthOf(ejercicio?.fecha_inicio||mesInicial);
+ const resultados=[];
+ for(let mes=mesInicial;mes.slice(0,4)===String(anio);mes=shiftMonth(mes,1)){
+  const r=resumenMes(datos,mes);
+  if(mes<inicio){resultados.push({...r,ahorroPrevisto:null,saldoPrevisto:null,saldoReal:null,desviacion:null,proyeccion:null,realCerrado:null});continue;}
+  const bruto=r.ingresosPrevistos-r.gastosPrevistos,ahorroPrevisto=bruto+efectivoInicial;
+  saldoPrevisto+=ahorroPrevisto;efectivoInicial=0;
+  if(r.cerrado)proyeccion=r.saldoAhorro;
+  else if(mes<=monthOf(ahora))proyeccion=r.saldoAhorro+r.saldoPagos+r.ingresosPendientes-r.gastosPendientes;
+  else proyeccion+=bruto;
+  resultados.push({...r,ahorroPrevisto,saldoPrevisto,saldoReal:mes<=monthOf(ahora)?r.saldoAhorro:null,desviacion:r.cerrado?r.ahorroNeto-ahorroPrevisto:null,proyeccion,realCerrado:r.cerrado?r.ahorroNeto:null});
+ }
+ return resultados;
+}

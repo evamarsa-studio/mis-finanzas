@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {resumenMes,anual} from '../src/utilidades/finanzas.js';
+import {cent,shiftMonth,monthOf,esc} from '../src/utilidades/formato.js';
+const mes='2030-01-01';
+const datos={ejercicios:[{anio:2030,fecha_inicio:mes}],cuentas:[{id:'p',tipo:'pagos'},{id:'a',tipo:'ahorro'}],
+ vista_saldos_mensuales:[{mes,id_cuenta:'p',tipo:'pagos',saldo_inicio:10,saldo_registrado:450},{mes,id_cuenta:'a',tipo:'ahorro',saldo_inicio:1000,saldo_registrado:1100}],
+ vista_resumen_mensual:[{mes,saldo_pagos:450,saldo_ahorro:1100,ingresos_previstos:600,gastos_previstos:210,ingresos_reales:600,gastos_reales:50,gastos_pendientes:160,ingresos_pendientes:0,ahorro_neto_real:100,objetivo_traspaso_mensual:80}],
+ vista_control_mensual:[{mes,partida:'Alimentación',importe_previsto:120,importe_real:50,pendiente_previsto:70,desviacion:70,numero_movimientos:2,orden:10}],
+ movimientos:[{fecha:mes,tipo:'traspaso',id_cuenta:'p',id_cuenta_destino:'a',importe:100},{fecha:mes,tipo:'gasto',id_cuenta:'p',importe:20},{fecha:mes,tipo:'gasto',id_cuenta:'p',importe:30}]};
+test('el dinero libre no resta un margen oculto',()=>assert.equal(resumenMes(datos,mes).dineroLibre,29000));
+test('el real de una partida se entrega acumulado desde la vista',()=>assert.equal(resumenMes(datos,mes).partidas[0].real,5000));
+test('la aportación excluye gastos e ingresos',()=>assert.equal(resumenMes(datos,mes).aportado,10000));
+test('el plan por ejercicio y la desviación abierta',()=>{let x=anual(datos,'2030','2030-01-01')[0];assert.equal(x.ahorroPrevisto,40000);assert.equal(x.proyeccion,139000);assert.equal(x.desviacion,null);});
+test('formato de fechas y escape HTML',()=>{assert.equal(shiftMonth('2030-12-01',1),'2031-01-01');assert.equal(cent('10.20'),1020);assert.equal(esc('<script>'),'&lt;script&gt;');});
