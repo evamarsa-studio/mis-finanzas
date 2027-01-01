@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {resumenMes,anual,importeSugerido} from '../src/utilidades/finanzas.js';
-import {cent,shiftMonth,monthOf,esc,monthName} from '../src/utilidades/formato.js';
+import {cent,shiftMonth,monthOf,esc,monthName,euro} from '../src/utilidades/formato.js';
+import {vistaInicio} from '../src/modulos/inicio/vista.js';
 const mes='2030-01-01';
 const datos={ejercicios:[{anio:2030,fecha_inicio:mes}],cuentas:[{id:'p',tipo:'pagos'},{id:'a',tipo:'ahorro'}],
  vista_saldos_mensuales:[{mes,id_cuenta:'p',tipo:'pagos',saldo_inicio:10,saldo_registrado:450},{mes,id_cuenta:'a',tipo:'ahorro',saldo_inicio:1000,saldo_registrado:1100}],
@@ -58,4 +59,16 @@ test('los totales del mes añaden solo los importes previstos todavía pendiente
  const cerrado=resumenMes(d,mes);
  assert.equal(cerrado.salidasTotales,cerrado.salidasRegistradas);
  assert.equal(cerrado.entradasTotales,cerrado.entradasRegistradas);
+});
+
+test('inicio: total ingresos y gastos, resultado del mes y reales registrados',()=>{
+ const r=resumenMes(datos,mes);
+ const html=vistaInicio(r);
+ assert.match(html,/Total ingresos<\/span>/);
+ assert.match(html,/Total gastos<\/span>/);
+ assert.doesNotMatch(html,/Total ingresos y entradas|Total gastos y salidas/);
+ assert.equal((html.match(/Real registrado:/g)||[]).length,2);
+ assert.ok(html.includes('Resultado del mes</span><strong class="positive">'+euro(r.entradasTotales-r.salidasTotales)));
+ const negativo=vistaInicio({...r,salidasTotales:r.entradasTotales+12345});
+ assert.ok(negativo.includes('Resultado del mes</span><strong class="negative">'+euro(-12345)));
 });
