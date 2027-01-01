@@ -13,7 +13,7 @@ Un gasto se anota una vez, asociado a su partida y cuenta. Los gastos con varios
 Cierra un mes tras revisar todos los recibos y movimientos. Se bloquean sus presupuestos y movimientos hasta reabrirlo. El cierre no es necesario para calcular saldos ni la desviación de ahorro: en los meses abiertos las cifras reales y la desviación se muestran como provisionales.
 
 ## Proyecciones
-La proyección usa los gastos previstos y los ingresos presupuestados que faltan por cobrar; presupone el traspaso de todo el sobrante a ahorro. Las cifras estimadas no son compromisos bancarios ni garantías. Los gastos extraordinarios no tienen presupuesto editable; reducen el saldo real al registrarse. El botón + de una partida ordinaria precarga el importe pendiente y deja modificarlo; en una partida sin importe previsto se introduce manualmente.
+La proyección usa los gastos previstos y los ingresos presupuestados que faltan por cobrar; presupone el traspaso de todo el sobrante a ahorro. Las cifras estimadas no son compromisos bancarios ni garantías. Los gastos extraordinarios no tienen presupuesto editable; reducen el saldo real al registrarse. Editar real abre un campo de importe dentro de la partida. Precarga el pendiente; para un recibo único ya registrado corrige ese movimiento en lugar de duplicarlo. Para las partidas de varios tiques se registra un nuevo importe o se corrige un tique individual. Se puede cambiar la cuenta y fecha. Editar presupuesto es una acción independiente.
 
 ## Instalación
 Desde Safari en iPhone, abrir la URL de GitHub Pages, pulsar Compartir y Añadir a pantalla de inicio. Se cachea el código estático; registrar o editar datos necesita conexión.
