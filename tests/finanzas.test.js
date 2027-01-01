@@ -89,11 +89,12 @@ test('mes futuro: inicia con ingresos de su mes, no con el saldo real de enero',
  assert.equal(r.entradasTotales,527203);
  assert.equal(r.salidasTotales,427143);
  assert.equal(r.ahorroNeto,0);
- const html=vistaInicio(r,999999);
+ const html=vistaInicio(r);
  assert.ok(html.includes('Incluye traspaso previsto a ahorro'));
  assert.ok(html.includes(euro(-277143)));
  assert.ok(html.includes('Previsto antes de gastos'));
- assert.ok(html.includes('Previsión a fin de mes'));
+ assert.ok(html.includes('Saldo real registrado'));
+ assert.doesNotMatch(html,/Previsión a fin de mes/);
 });
 test('mes futuro siguiente al cerrado: conserva el saldo pendiente de pagos real',()=>{
  const d=ejemploExtra();
@@ -127,4 +128,19 @@ test('un traspaso ordinario anterior al cobro extra no reduce su reserva',()=>{
  f.ingresos_reales=2771.43;f.ingresos_pendientes=2500.60;p.importe_real=2771.43;p.pendiente_previsto=0;
  d.movimientos.push({fecha:'2030-06-01',tipo:'traspaso',id_cuenta:'p',id_cuenta_destino:'a',importe:300},{fecha:'2030-06-02',tipo:'ingreso',id_partida:'extra',id_cuenta:'p',importe:2771.43});
  assert.equal(resumenMes(d,mesJunio,'2030-06-02').reservaAhorro,277143);
+});
+
+test('inicio: ahorro real no sube por proyecciones ni por cambiar de mes',()=>{
+ const d=ejemploExtra();
+ d.vista_saldos_mensuales.find(c=>c.mes===mesJunio&&c.tipo==='ahorro').id_cuenta='a';
+ d.vista_saldos_mensuales.find(c=>c.mes===mesJunio&&c.tipo==='ahorro').saldo_registrado=17004.20;
+ d.vista_saldos_cuentas=[{id:'a',tipo:'ahorro',saldo_actual:16000}];
+ const r=resumenMes(d,mesJunio,ahoraEnero);
+ assert.equal(r.cuentas.find(c=>c.tipo==='ahorro').saldo,1600000);
+ const html=vistaInicio(r);
+ assert.ok(html.includes(euro(1600000)));
+ assert.ok(!html.includes(euro(1700420)));
+ // Una aportación efectivamente registrada sí cambia la cuenta de ahorro.
+ d.vista_saldos_cuentas[0].saldo_actual=16300;
+ assert.equal(resumenMes(d,mesJunio,ahoraEnero).cuentas.find(c=>c.tipo==='ahorro').saldo,1630000);
 });

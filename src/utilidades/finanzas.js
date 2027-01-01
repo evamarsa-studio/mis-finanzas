@@ -4,7 +4,10 @@ export const importeSugerido=fila=>fila&&fila.grupo!=='Extraordinarios'&&Number(
 /** Las vistas de Supabase son la fuente del real; todos los cálculos de interfaz usan céntimos. */
 export function resumenMes(datos,mes,ahora=today()){
  const fila=datos.vista_resumen_mensual.find(r=>r.mes===mes);
- const cuentas=datos.vista_saldos_mensuales.filter(c=>c.mes===mes).map(c=>({...c,saldo:cent(c.saldo_registrado)}));
+ const futuro=mes>monthOf(ahora);
+ const saldosActuales=new Map((datos.vista_saldos_cuentas||[]).map(c=>[c.id,cent(c.saldo_actual)]));
+ // El ahorro de los meses futuros muestra exclusivamente el saldo real a día de hoy.
+ const cuentas=datos.vista_saldos_mensuales.filter(c=>c.mes===mes).map(c=>({...c,saldo:futuro&&c.tipo==='ahorro'&&saldosActuales.has(c.id_cuenta)?saldosActuales.get(c.id_cuenta):cent(c.saldo_registrado)}));
  const partidas=datos.vista_control_mensual.filter(r=>r.mes===mes).map(r=>({...r,previsto:cent(r.importe_previsto),real:cent(r.importe_real),restante:cent(r.pendiente_previsto),desviacionCent:cent(r.desviacion),cantidad:Number(r.numero_movimientos)})).sort((a,b)=>a.orden-b.orden);
  const movimientos=datos.movimientos.filter(m=>monthOf(m.fecha)===mes);
  const tipos=new Map(datos.cuentas.map(c=>[c.id,c.tipo]));
@@ -31,10 +34,9 @@ export function resumenMes(datos,mes,ahora=today()){
  const reservaCobrada=fila?.cerrado?0:extraSinTraspasar;
  const reservaAhorro=fila?.cerrado?0:extrasPendientes+reservaCobrada;
  const entradasRegistradas=ingresosReales+desdeAhorro,salidasRegistradas=gastosReales+haciaAhorro+extrasDirectos;
- const futuro=mes>monthOf(ahora);
  const anterior=datos.vista_resumen_mensual.find(x=>x.mes===shiftMonth(mes,-1));
- // En los meses proyectados el sobrante del mes anterior se destina a ahorro.
- // Si el anterior está cerrado, se conserva su saldo de pagos real.
+ // Un mes futuro empieza con sus propios ingresos previstos. Solo se añade
+ // el saldo de pagos que quedó realmente al cerrar el mes anterior.
  const saldoInicioPrevisto=futuro?(anterior?.cerrado?cent(anterior.saldo_pagos):0):saldoPagos;
  const pagosPrevistos=saldoInicioPrevisto+ingresosPendientes-reservaAhorro;
  const dineroLibre=pagosPrevistos-gastosPendientes;
