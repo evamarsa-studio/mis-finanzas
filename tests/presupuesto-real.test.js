@@ -264,14 +264,14 @@ test('subgrupos: el mismo nombre filtra gastos habituales y extraordinarios sin 
 
 test('carpetas plegadas mantienen sus totales; un editor abre sus carpetas sin duplicar partidas',()=>{
  const rr={...r,partidas:[{...p,subtipo:'Vivienda'},{...p,id_partida:'agua',partida:'Agua',subtipo:'Vivienda'}]};
- const cerradas=new Set(['presupuesto:["Gastos fijos"]','presupuesto:["Gastos fijos","sub:vivienda"]','presupuesto:["Ahorro del mes"]']);
- const html=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','todos','','todos',cerradas);
+ const abiertas=new Set();
+ const html=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','todos','','todos',abiertas);
  assert.match(html,/class="carpeta-grupo" data-carpeta="presupuesto:\[&quot;Gastos fijos&quot;\]" >/);
  assert.match(html,/class="carpeta-subgrupo" data-carpeta="presupuesto:\[&quot;Gastos fijos&quot;,&quot;sub:vivienda&quot;\]" >/);
  assert.ok(html.includes(euro(16000)));
  assert.match(html,/data-action="alternar-carpetas-presupuesto"/);
  assert.equal((html.match(/data-modo="monedas" data-id="luz"/g)||[]).length,1);
- const edit=vistaPresupuesto(rr,'todo',{modo:'lapiz',idPartida:'luz'},cuentas,null,null,'','todos','','todos',cerradas);
+ const edit=vistaPresupuesto(rr,'todo',{modo:'lapiz',idPartida:'luz'},cuentas,null,null,'','todos','','todos',abiertas);
  assert.match(edit,/class="carpeta-grupo" data-carpeta="presupuesto:\[&quot;Gastos fijos&quot;\]" open>/);
  assert.match(edit,/class="carpeta-subgrupo" data-carpeta="presupuesto:\[&quot;Gastos fijos&quot;,&quot;sub:vivienda&quot;\]" open>/);
  assert.match(edit,/data-previsto-form data-id="luz"/);
@@ -299,7 +299,7 @@ test('ordenación de carpetas: conserva cabeceras y orden interno y permite orde
  assert.equal((html.match(/data-action="ordenar-grupo"/g)||[]).length,2);
  // Todos los controles de ordenación son descendientes del contenido, no de las cabeceras.
  for(const m of html.matchAll(/<summary[^>]*>[\s\S]*?<\/summary>/g))assert.doesNotMatch(m[0],/Ordenar|ordenar-grupo|ordenar-carpetas/);
- const plegadas=new Set(['presupuesto:["Gastos fijos"]','presupuesto:["Gastos fijos","sub:vivienda"]']);
+ const plegadas=new Set();
  const plegado=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','todos','','todos',plegadas);
  assert.equal(plegado.match(/<summary class="carpeta-cabecera">.*?<\/summary>/)[0],html.match(/<summary class="carpeta-cabecera">.*?<\/summary>/)[0]);
  const ordenar=vistaPresupuesto(rr,'todo',null,cuentas,null,{modo:'carpetas',grupo,ids:['sub:telecomunicaciones','sub:vivienda']});
@@ -341,8 +341,8 @@ test('totales de las carpetas: suma previsto, real, pendiente y desviaciones inf
  assert.deepEqual(totalCarpeta(partidas),{previsto:13500,real:12000,restante:3000,desviacion:-1500});
  assert.deepEqual(totalCarpeta([partidas[1]]),{previsto:3000,real:0,restante:3000,desviacion:null});
  assert.deepEqual(totalCarpeta(partidas.map(p=>({...p,restante:0})),true),{previsto:13500,real:12000,restante:0,desviacion:1500});
- const rr={...r,partidas},cerradas=new Set(['presupuesto:["Gastos fijos"]','presupuesto:["Gastos fijos","sub:vivienda"]']);
- const html=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','todos','','todos',cerradas);
+ const rr={...r,partidas},abiertas=new Set();
+ const html=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','todos','','todos',abiertas);
  const principal=[...html.matchAll(/<summary class="carpeta-cabecera">[\s\S]*?<\/summary>/g)].map(m=>m[0]).find(s=>s.includes(">Gastos fijos</h3>"));
  for(const [etiqueta,valor] of [['Previsto',13500],['Real',12000],['Pendiente',3000]])assert.ok(principal.includes('<small>'+etiqueta+'</small><b>'+euro(valor)));
  assert.ok(principal.includes('<small>Desv.</small><b class="negative">'+signed(-1500)));
@@ -382,4 +382,26 @@ test('ahorro del mes: misma visualización que el presupuesto, desviación solo 
  assert.deepEqual(totalesTraspaso({...rr,cerrado:true},'ahorro'),{previsto:30000,real:0,restante:0,desviacion:-30000});
  // La lógica de entradas entre cuentas no cambia.
  assert.equal(totalesTraspaso({...rr,traspasoEntradaPrevisto:60000},'entrada').desviacion,-60000);
+});
+
+test('las tres pestañas comienzan plegadas, y la deuda conserva partidas activas con cero',()=>{
+ const rr={...r,partidas:[{...p,subtipo:'Vivienda'},{...p,id_partida:'visa',partida:'Visa',grupo:'Deuda'},{...p,id_partida:'kalarna',partida:'Kalarna',grupo:'Deuda',previsto:0,real:0,restante:0,desviacionCent:0},{...p,id_partida:'super',partida:'Supermercado',grupo:'Variables',subtipo:'Alimentación'}]};
+ for(const filtro of ['todo','pendientes','rapido']){
+  const html=vistaPresupuesto(rr,filtro,null,cuentas);
+  assert.match(html,/Desplegar todo/);
+  assert.doesNotMatch(html,/<details class="carpeta-(?:grupo|subgrupo)" [^>]* open>/);
+ }
+ const todas=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','todos','','todos',new Set(['presupuesto:["Deuda"]']));
+ assert.match(todas,/<details class="carpeta-grupo" data-carpeta="presupuesto:\[&quot;Deuda&quot;\]" open>/);
+ assert.match(todas,/<div class="partidas-directas">[\s\S]*?Kalarna/);
+ assert.match(todas,/data-modo="lapiz" data-id="kalarna"/);
+ const pendientes=vistaPresupuesto(rr,'pendientes');
+ assert.doesNotMatch(pendientes,/data-id="kalarna"/);
+});
+test('formulario de partida permite presupuesto cero, meses exactos y conserva los ajustes manuales',async()=>{
+ const {leerPresupuestoBase}=await import('../src/componentes/formularios.js');
+ const f=new FormData();f.set('base_importe','0');f.set('base_activa','on');f.set('base_desde','1');f.set('base_mantener','on');
+ assert.deepEqual(leerPresupuestoBase(f,2027),{p_ejercicio:2027,p_importe_previsto:0,p_meses:[],p_activa:true,p_desde_mes:1,p_sobrescribir_manuales:false});
+ f.set('base_importe','25,50');f.append('base_meses','2');f.append('base_meses','5');
+ assert.deepEqual(leerPresupuestoBase(f,2027),{p_ejercicio:2027,p_importe_previsto:25.5,p_meses:[2,5],p_activa:true,p_desde_mes:1,p_sobrescribir_manuales:false});
 });

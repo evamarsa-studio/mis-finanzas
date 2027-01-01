@@ -159,6 +159,11 @@
 .carpeta-grupo[open]>summary>svg:first-child,.carpeta-subgrupo[open]>summary>svg:first-child{transform:rotate(90deg)}
 .carpeta-grupo .group-title{flex:1;margin:0;font-size:14px;min-width:0;overflow-wrap:anywhere}
 .carpeta-cabecera{padding:4px 0}
+/* El resumen es blanco; las partidas que cuelgan directamente del grupo
+   tienen su propio bloque azul claro, sin inventar una carpeta intermedia. */
+.carpeta-contenido>.partidas-directas>.budget-row,.carpeta-contenido>.budget-row{background:#edf3f7;border:1px solid #dfe8ee;border-radius:10px;padding:7px 8px;margin:5px 0}
+.carpeta-contenido>.partidas-directas>.budget-row:last-child,.carpeta-contenido>.budget-row:last-child{border-bottom:1px solid #dfe8ee}
+.carpeta-contenido>.partidas-directas>.budget-row .budget-name-extra,.carpeta-contenido>.budget-row .budget-name-extra{color:#315d73}
 .carpeta-orden{display:flex;justify-content:flex-end;align-items:center}
 .carpeta-mover{display:flex;justify-content:flex-end;gap:4px;padding-top:4px}
 .carpeta-orden .ordenar-grupo{font-size:12px;padding:4px 7px!important;min-height:44px}
@@ -177,3 +182,7 @@
 .carpeta-contenido>.orden-controles,.carpeta-subcontenido>.orden-controles{justify-content:flex-end}
 @media(min-width:660px){.presupuesto-busqueda{grid-template-columns:minmax(0,1.3fr) repeat(2,minmax(0,1fr))}.presupuesto-busqueda input{grid-column:auto}.carpeta-grupo .group-title{font-size:15px}.carpeta-totales b{font-size:14px}}
 @media(max-width:355px){.carpeta-grupo>summary>svg:nth-child(2){display:none}.carpeta-grupo .group-title{font-size:13px}.carpeta-totales b{font-size:10px}.carpeta-subcontenido{margin-left:5px;padding-left:6px}}
+
+.partida-base-form{border:1px solid #dfe8ee;background:#f2f6f9;border-radius:12px;padding:12px;display:grid;gap:10px}
+.partida-base-form h3{margin:0;color:#315d73;font-size:15px}
+#campos-base-partida{display:grid;gap:10px}

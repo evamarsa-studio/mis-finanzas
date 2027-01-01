@@ -90,16 +90,24 @@ export function objetivoAhorro(anio){
  formulario('Objetivo habitual de ahorro · '+anio,money('objetivo','Importe mensual (€)',e.objetivo_traspaso_mensual)+'<p class="muted">Se aplica a los meses sin ajuste manual. Los importes mensuales ajustados se conservan.</p>',
  async fd=>{const guardado=await api('ejercicios',{method:'PATCH',query:'anio=eq.'+e.anio,body:{objetivo_traspaso_mensual:monto(fd.get('objetivo'))},prefer:'return=representation'});if(!guardado?.length)throw new Error('No se guardó el objetivo.');return 'Objetivo habitual actualizado';});
 }
+const nombresMeses=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+function camposBase(b,anio){
+ const desde=anio===Number(today().slice(0,4))?Number(today().slice(5,7)):1;
+ return money('base_importe','Importe por cargo (€)',b?.importe_previsto??0)+check('base_activa','Partida activa en '+anio,b?.activa??true)+
+ '<label>Meses de aplicación</label><div class="subtabs frecuencia"><button type="button" data-schedule="mensual">Mensual</button><button type="button" data-schedule="trimestral">Trimestral</button><button type="button" data-schedule="semestral">Semestral</button><button type="button" data-schedule="anual">Anual</button></div><div class="months">'+nombresMeses.map((n,i)=>'<label><input type="checkbox" name="base_meses" value="'+(i+1)+'" '+(b?.meses?.includes(i+1)?'checked':'')+'> '+n.slice(0,3)+'</label>').join('')+'</div>'+
+ seleccion('base_desde','Aplicar cambios desde',nombresMeses.map((x,i)=>[i+1,x]),desde)+check('base_mantener','Conservar los ajustes manuales',true)+'<p class="muted small">Sin meses marcados, el presupuesto queda a cero. Los meses cerrados permanecen intactos.</p>';
+}
+function prepararFrecuenciaBase(contenedor){
+ const frecuencias={mensual:[1,2,3,4,5,6,7,8,9,10,11,12],trimestral:[1,4,7,10],semestral:[1,7],anual:[1]};
+ contenedor.querySelectorAll('[data-schedule]').forEach(btn=>btn.onclick=()=>contenedor.querySelectorAll('[name=base_meses]').forEach(c=>c.checked=frecuencias[btn.dataset.schedule].includes(Number(c.value))));
+}
+export function leerPresupuestoBase(fd,anio){
+ return {p_ejercicio:anio,p_importe_previsto:monto(fd.get('base_importe')),p_meses:fd.getAll('base_meses').map(Number),p_activa:fd.has('base_activa'),p_desde_mes:Number(fd.get('base_desde')),p_sobrescribir_manuales:!fd.has('base_mantener')};
+}
 export function presupuestoBase(id){
- const {datos,ejercicioConfig}=contexto.estado,anio=ejercicioConfig||Number(contexto.estado.mes.slice(0,4)),mes=anio===Number(today().slice(0,4))?monthOf(today()):anio+'-01-01',p=datos.partidas.find(x=>x.id===id),b=datos.presupuesto_base.find(x=>x.ejercicio===anio&&x.id_partida===id);
+ const {datos,ejercicioConfig}=contexto.estado,anio=ejercicioConfig||Number(contexto.estado.mes.slice(0,4)),p=datos.partidas.find(x=>x.id===id),b=datos.presupuesto_base.find(x=>x.ejercicio===anio&&x.id_partida===id);
  if(!p)throw new Error('No se encontró la partida.');
- const nombres=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
- const opciones=nombres.map((x,i)=>[i+1,x]);
- formulario('Presupuesto base · '+p.nombre,money('importe','Importe por cargo (€)',b?.importe_previsto||0)+check('activa','Partida activa en '+anio,b?.activa??true)+
- '<label>Frecuencia</label><div class="subtabs frecuencia"><button type="button" data-schedule="mensual">Mensual</button><button type="button" data-schedule="trimestral">Trimestral</button><button type="button" data-schedule="semestral">Semestral</button><button type="button" data-schedule="anual">Anual</button></div><div class="months">'+nombres.map((n,i)=>'<label><input type="checkbox" name="meses" value="'+(i+1)+'" '+(b?.meses?.includes(i+1)?'checked':'')+'> '+n.slice(0,3)+'</label>').join('')+'</div>'+
- seleccion('desde','Aplicar cambios desde',opciones,Number(mes.slice(5,7)))+check('mantener','Conservar los ajustes manuales',true)+'<p class="muted">Los meses cerrados permanecen intactos. Marca los meses exactos de cobro.</p>',
- async fd=>{await rpc('guardar_presupuesto_base',{p_ejercicio:anio,p_id_partida:id,p_importe_previsto:monto(fd.get('importe')),p_meses:fd.getAll('meses').map(Number),p_activa:fd.has('activa'),p_desde_mes:Number(fd.get('desde')),p_sobrescribir_manuales:!fd.has('mantener')});return 'Presupuesto base actualizado';},
- {alAbrir:form=>form.querySelectorAll('[data-schedule]').forEach(btn=>btn.onclick=()=>{const frecuencias={mensual:[1,2,3,4,5,6,7,8,9,10,11,12],trimestral:[1,4,7,10],semestral:[1,7],anual:[1]};form.querySelectorAll('[name=meses]').forEach(c=>c.checked=frecuencias[btn.dataset.schedule].includes(Number(c.value)));})});
+ formulario('Presupuesto base · '+p.nombre,camposBase(b,anio),async fd=>{await rpc('guardar_presupuesto_base',{...leerPresupuestoBase(fd,anio),p_id_partida:id});return 'Presupuesto base actualizado';},{alAbrir:prepararFrecuenciaBase});
 }
 export function cuenta(id){
  const c=contexto.estado.datos.cuentas.find(x=>x.id===id);
@@ -149,17 +157,25 @@ export function partida(id,tipoElegido,grupoElegido,subgrupoElegido){
  const {datos}=contexto.estado,p=datos.partidas.find(x=>x.id===id),grupos=datos.grupos_partidas||[],subtipos=datos.subtipos_partidas||[],orden=Math.max(0,...datos.partidas.map(x=>x.orden))+10;
  if(!grupos.length)throw new Error('Crea primero un grupo en Configuración → Partidas.');
  const tipoInicial=p?.tipo||tipoElegido||'gasto';
+ const ejercicios=datos.ejercicios.filter(e=>e.estado!=='cerrado').slice().sort((a,b)=>a.anio-b.anio),anioActual=contexto.estado.ejercicioConfig||Number(contexto.estado.mes.slice(0,4)),anioInicial=ejercicios.some(e=>e.anio===anioActual)?anioActual:ejercicios[0]?.anio??'';
  formulario(p?'Editar partida':'Nueva partida',entrada('nombre','Nombre',p?.nombre||'','maxlength="100" required')+
  seleccion('tipo','Tipo contable',[['gasto','Gasto'],['ingreso','Ingreso']],tipoInicial)+
  '<div id="grupo-partida"></div><div id="subtipo-partida"></div>'+
- check('es_recibo_fijo','Recibo o ingreso único por mes',p?.es_recibo_fijo??false)+entrada('orden','Orden de presentación',p?.orden??orden,'type="number" step="1" required')+check('activa','Partida activa en el maestro',p?.activa??true)+'<p class="muted">Los importes por año se configuran en Presupuesto base.</p>',
+ check('es_recibo_fijo','Recibo o ingreso único por mes',p?.es_recibo_fijo??false)+entrada('orden','Orden de presentación',p?.orden??orden,'type="number" step="1" required')+check('activa','Partida activa en el catálogo',p?.activa??true)+'<div class="partida-base-form"><h3>Presupuesto base</h3>'+seleccion('base_ejercicio','Ejercicio',[['','Solo catálogo (sin cambiar presupuesto)'],...ejercicios.map(e=>[e.anio,String(e.anio)])],anioInicial)+'<div id="campos-base-partida"></div></div>',
  async fd=>{const tipo=String(fd.get('tipo')),grupo=String(fd.get('grupo')||''),id_subtipo=String(fd.get('id_subtipo')||'')||null,nombre=String(fd.get('nombre')||'').trim();
   if(!nombre||!grupos.some(g=>g.tipo===tipo&&g.nombre===grupo))throw new Error('Introduce un nombre y un grupo válido.');
   if(id_subtipo&&!subtipos.some(s=>s.id===id_subtipo&&s.tipo===tipo&&s.grupo===grupo&&(s.activa||s.id===p?.id_subtipo)))throw new Error('Selecciona un subgrupo de ese grupo.');
   const payload={nombre,tipo,grupo,id_subtipo,es_recibo_fijo:fd.has('es_recibo_fijo'),orden:Number(fd.get('orden')),activa:fd.has('activa')};
-  const guardado=p?await update('partidas',id,payload):await insert('partidas',payload);
-  if(!guardado?.length)throw new Error('No se guardó la partida.');
-  return 'Partida guardada';
+  const anio=Number(fd.get('base_ejercicio'));
+  let base=null;
+  if(anio){
+   if(!ejercicios.some(e=>e.anio===anio))throw new Error('Selecciona un ejercicio abierto.');
+   const nuevo=leerPresupuestoBase(fd,anio),anterior=datos.presupuesto_base.find(b=>b.ejercicio===anio&&b.id_partida===p?.id);
+   if(!anterior||Number(anterior.importe_previsto)!==nuevo.p_importe_previsto||anterior.activa!==nuevo.p_activa||JSON.stringify(anterior.meses.slice().sort((a,b)=>a-b))!==JSON.stringify(nuevo.p_meses)||nuevo.p_sobrescribir_manuales)base=nuevo;
+  }
+  const guardado=await rpc('guardar_partida_con_base',{p_id:p?.id??null,p_partida:payload,p_base:base});
+  if(!guardado)throw new Error('No se guardó la partida.');
+  return base?'Partida y presupuesto base guardados':'Partida guardada';
  },{alAbrir:form=>{
   const campoGrupo=form.querySelector('#grupo-partida'),campoSubtipo=form.querySelector('#subtipo-partida');
   function dibujarSubtipo(elegido=''){
@@ -174,6 +190,13 @@ export function partida(id,tipoElegido,grupoElegido,subgrupoElegido){
    dibujarSubtipo(subtipo);
   }
   form.elements.tipo.addEventListener('change',()=>dibujarGrupo());dibujarGrupo(p?.grupo||grupoElegido||'',p?.id_subtipo||subgrupoElegido||'');
+  const camposBasePartida=form.querySelector('#campos-base-partida');
+  function dibujarBase(){
+   const anio=Number(form.elements.base_ejercicio.value),b=datos.presupuesto_base.find(x=>x.ejercicio===anio&&x.id_partida===p?.id);
+   camposBasePartida.innerHTML=anio?camposBase(b,anio):'';
+   prepararFrecuenciaBase(camposBasePartida);
+  }
+  form.elements.base_ejercicio.addEventListener('change',dibujarBase);dibujarBase();
  }});
 }
 export function ejercicio(anio){

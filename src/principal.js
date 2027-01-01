@@ -12,7 +12,7 @@ import {vistaAhorro} from './modulos/ahorro/vista.js';
 import {vistaConfiguracion} from './modulos/configuracion/vista.js';
 import * as forms from './componentes/formularios.js';
 const app=document.getElementById('app'),toast=document.getElementById('toast');
-const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',busquedaPresupuesto:'',categoriaPresupuesto:'todos',subgrupoPresupuesto:'todos',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null,ordenEdicion:null,carpetasCerradas:new Set()};
+const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',busquedaPresupuesto:'',categoriaPresupuesto:'todos',subgrupoPresupuesto:'todos',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null,ordenEdicion:null,carpetasCerradas:new Set(),carpetasAbiertasPresupuesto:new Set()};
 let toastTimer;
 function notificar(mensaje){clearTimeout(toastTimer);toast.textContent=mensaje;toast.className='toast';toastTimer=setTimeout(()=>{toast.textContent='';toast.className='';},3500);}
 function mesesDisponibles(){
@@ -36,10 +36,12 @@ function selectorMes(r){
  return '<div class="monthbar"><button data-action="mes-prev" '+(indice<=0?'disabled':'')+' aria-label="Mes anterior">‹</button><div class="monthlabel"><select class="month-picker" id="selector-mes" aria-label="Seleccionar mes">'+meses.map(m=>'<option value="'+m+'" '+(m===estado.mes?'selected':'')+'>'+esc(monthName(m))+'</option>').join('')+'</select><span class="status '+(r.cerrado?'closed':'')+'">'+(r.cerrado?'Cerrado':estado.mes>actual?'Futuro':'Abierto')+'</span>'+(estado.mes!==actual&&meses.includes(actual)?'<button class="today-link" data-action="ir-hoy">Volver a este mes</button>':'')+'</div><button data-action="mes-next" '+(indice>=meses.length-1?'disabled':'')+' aria-label="Mes siguiente">›</button></div>';
 }
 function guardarCarpetas(){
- for(const d of app.querySelectorAll('details[data-carpeta]')){if(d.open)estado.carpetasCerradas.delete(d.dataset.carpeta);else estado.carpetasCerradas.add(d.dataset.carpeta);}
-}
-function abrirCarpetasPresupuesto(){
- for(const clave of estado.carpetasCerradas)if(clave.startsWith('presupuesto:'))estado.carpetasCerradas.delete(clave);
+ for(const d of app.querySelectorAll('details[data-carpeta]')){
+  const clave=d.dataset.carpeta;
+  if(clave.startsWith('presupuesto:')){
+   if(d.open)estado.carpetasAbiertasPresupuesto.add(clave);else estado.carpetasAbiertasPresupuesto.delete(clave);
+  }else if(d.open)estado.carpetasCerradas.delete(clave);else estado.carpetasCerradas.add(clave);
+ }
 }
 function actualizarBotonCarpetas(){
  const boton=app.querySelector('[data-action="alternar-carpetas-presupuesto"]');
@@ -47,15 +49,15 @@ function actualizarBotonCarpetas(){
  const carpetas=[...app.querySelectorAll('.carpeta-grupo')];
  boton.disabled=!carpetas.length;boton.textContent=carpetas.some(d=>d.open)?'Plegar todo':'Desplegar todo';
 }
-function render(abrirPresupuesto=false){
+function render(reiniciarPresupuesto=false){
  if(!getSession())return renderLogin();
  if(!estado.datos)return;
- guardarCarpetas();if(abrirPresupuesto)abrirCarpetasPresupuesto();
+ guardarCarpetas();if(reiniciarPresupuesto)estado.carpetasAbiertasPresupuesto.clear();
  const r=resumenMes(estado.datos,estado.mes);
  if(!estado.datos.ejercicios.length){app.innerHTML='<article class="card login"><h2>Sin ejercicio configurado</h2><p>Necesitas un ejercicio antes de empezar.</p><button class="secondary wide" data-action="nuevo-ejercicio">Crear ejercicio</button><button class="text wide" data-action="salir">Cerrar sesión</button></article>';return;}
  const pantalla=estado.pantalla;
  if(pantalla==='presupuesto'&&!opcionesSubgrupos(r,estado.categoriaPresupuesto).some(([v])=>v===estado.subgrupoPresupuesto))estado.subgrupoPresupuesto='todos';
- const contenido=pantalla==='inicio'?vistaInicio(r,selectorMes(r)):pantalla==='presupuesto'?vistaPresupuesto(r,estado.filtroPresupuesto,estado.edicionReal,estado.datos.cuentas,estado.ultimoReal,estado.ordenEdicion,estado.busquedaPresupuesto,estado.categoriaPresupuesto,selectorMes(r),estado.subgrupoPresupuesto,estado.carpetasCerradas):pantalla==='movimientos'?vistaMovimientos(estado.datos,r,estado.filtroMovimientos):pantalla==='ahorro'?vistaAhorro(estado.datos,estado.mes):vistaConfiguracion(estado.datos,r,estado.seccion,estado.ejercicioConfig,estado.mesConfig,estado.carpetasCerradas);
+ const contenido=pantalla==='inicio'?vistaInicio(r,selectorMes(r)):pantalla==='presupuesto'?vistaPresupuesto(r,estado.filtroPresupuesto,estado.edicionReal,estado.datos.cuentas,estado.ultimoReal,estado.ordenEdicion,estado.busquedaPresupuesto,estado.categoriaPresupuesto,selectorMes(r),estado.subgrupoPresupuesto,estado.carpetasAbiertasPresupuesto):pantalla==='movimientos'?vistaMovimientos(estado.datos,r,estado.filtroMovimientos):pantalla==='ahorro'?vistaAhorro(estado.datos,estado.mes):vistaConfiguracion(estado.datos,r,estado.seccion,estado.ejercicioConfig,estado.mesConfig,estado.carpetasCerradas);
  app.innerHTML='<header class="top"><div class="brand"><img class="brand-mark" src="./recursos/icono.svg?v=2" alt=""> Mis finanzas</div><button class="icon-btn" data-action="config" data-section="" aria-label="Configuración">'+icon('settings')+'</button></header>'+(['config','presupuesto','inicio'].includes(pantalla)?'':selectorMes(r))+(navigator.onLine?'':'<p class="offline">Sin conexión. No se pueden sincronizar nuevos movimientos.</p>')+'<section id="contenido">'+contenido+'</section>'+nav();
  actualizarBotonCarpetas();
 }
@@ -63,15 +65,16 @@ function ir(pantalla){estado.ordenEdicion=null;estado.edicionReal=null;estado.ul
 function limpiarBusqueda(){estado.busquedaPresupuesto='';estado.categoriaPresupuesto='todos';estado.subgrupoPresupuesto='todos';}
 function refrescarPartidas(abrir=false){
  const destino=app.querySelector('#partidas-presupuesto');if(!destino||!estado.datos)return;
- guardarCarpetas();if(abrir)abrirCarpetasPresupuesto();
+ guardarCarpetas();
  estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;
  const r=resumenMes(estado.datos,estado.mes),opciones=opcionesSubgrupos(r,estado.categoriaPresupuesto),selector=app.querySelector('#subgrupo-partida-filtro');
  if(!opciones.some(([v])=>v===estado.subgrupoPresupuesto))estado.subgrupoPresupuesto='todos';
  if(selector)selector.innerHTML=opciones.map(([v,n])=>'<option value="'+esc(v)+'" '+(estado.subgrupoPresupuesto===v?'selected':'')+'>'+esc(n)+'</option>').join('');
- destino.innerHTML=vistaPartidasPresupuesto(r,estado.filtroPresupuesto,null,estado.datos.cuentas,null,null,estado.busquedaPresupuesto,estado.categoriaPresupuesto,estado.subgrupoPresupuesto,estado.carpetasCerradas);
+ destino.innerHTML=vistaPartidasPresupuesto(r,estado.filtroPresupuesto,null,estado.datos.cuentas,null,null,estado.busquedaPresupuesto,estado.categoriaPresupuesto,estado.subgrupoPresupuesto,estado.carpetasAbiertasPresupuesto);
+ if(abrir){for(const d of destino.querySelectorAll("details[data-carpeta]"))d.open=true;guardarCarpetas();}
  actualizarBotonCarpetas();
 }
-function mesNuevo(mes){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.mes=mes;render();window.scrollTo(0,0);}
+function mesNuevo(mes){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.mes=mes;render(estado.pantalla==='presupuesto');window.scrollTo(0,0);}
 function exportar(){
  const d=estado.datos,anio=estado.mes.slice(0,4), m=d.movimientos.filter(x=>x.fecha.startsWith(anio)),p=new Map(d.partidas.map(x=>[x.id,x.nombre])),c=new Map(d.cuentas.map(x=>[x.id,x.nombre]));
  const fuga=x=>{let s=String(x??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
