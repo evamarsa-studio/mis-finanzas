@@ -11,7 +11,7 @@ function filaResumen(etiqueta,valor,principal=false){
 }
 function tarjetaResumen(titulo,total,real,pendiente,gasto=false){
  const fila=(etiqueta,valor,principal=false)=>filaResumen(etiqueta,importeResumen(valor,gasto),principal);
- return '<article class="card presupuesto-resumen '+(gasto?'resumen-gastos':'resumen-ingresos')+'"><h3>'+titulo+'</h3>'+fila('Total del mes',total,true)+fila('Real',real)+fila(gasto?'Pend. de pago':'Pend. de cobro',pendiente)+'</article>';
+ return '<article class="card presupuesto-resumen '+(gasto?'resumen-gastos':'resumen-ingresos')+'"><h3>'+titulo+'</h3>'+fila('Total del mes',total,true)+fila(gasto?'Pagado':'Cobrado',real)+fila(gasto?'Pend. de pago':'Pend. de cobro',pendiente)+'</article>';
 }
 export function totalesCuadroMando(r){
  // El encabezado compara ingresos y gastos estimados del mes, no el plan inicial con el real.

@@ -213,7 +213,7 @@ test('traspaso registrado: presupuesto actualizado y conciliación con saldo ini
  const html=vistaPresupuesto(r,'todo');
  assert.match(html,/Traspaso entre cuentas/);
  assert.ok(html.includes('class="positive">'+signed(20000)));
- assert.ok(html.includes('<span>Real</span><strong class="positive">'+euro(120000)));
+ assert.ok(html.includes('<span>Cobrado</span><strong class="positive">'+euro(120000)));
  assert.equal(r.traspasosPorCuenta.find(c=>c.id==='p').neto,20000);
  assert.equal(r.traspasosPorCuenta.find(c=>c.id==='a').neto,-20000);
  assert.equal(r.traspasosPorCuenta.reduce((s,c)=>s+c.neto,0),0);
@@ -248,10 +248,10 @@ test('traspasos recibidos en ingresos y aportaciones en ahorro, sin alterar gast
  assert.match(html,/Traspaso entre cuentas/);
  assert.match(html,/Aportación al ahorro/);
  assert.ok(html.includes('data-action="editar-traspaso" data-direccion="entrada"'));
- assert.ok(html.includes('<span>Real</span><strong class="positive">'+euro(66000)));
+ assert.ok(html.includes('<span>Cobrado</span><strong class="positive">'+euro(66000)));
  assert.equal(r.objetivoAhorroMes,8000);
  assert.equal(r.aportado,10000);
- assert.ok(html.includes('<span>Real</span><strong class="negative">'+euro(-5000)));
+ assert.ok(html.includes('<span>Pagado</span><strong class="negative">'+euro(-5000)));
  assert.ok(vistaInicio(r).includes('Aportación al ahorro</span><strong class="negative">'+euro(-10000)));
  const futuro=resumenMes(d,'2030-02-01',mes);
  assert.match(vistaPresupuesto(futuro,'todo'),/Traspaso entre cuentas/);
