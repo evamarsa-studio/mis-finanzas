@@ -5,6 +5,7 @@ import {vistaPresupuesto,totalesCuadroMando} from '../src/modulos/presupuesto/vi
 import {grupoVisual,moverPartida,cambiosOrden,guardarOrden,cambiosOrdenCarpetas,rangosCarpetas,claveOrdenCarpeta,ordenarSecciones} from '../src/modulos/presupuesto/orden.js';
 import {euro,signed} from '../src/utilidades/formato.js';
 import {totalCarpeta} from '../src/modulos/presupuesto/carpetas.js';
+import {totalesTraspaso,filaTraspasos} from '../src/modulos/presupuesto/traspasos.js';
 import {bloquesPresupuesto} from '../src/modulos/configuracion/vista.js';
 const mes='2020-01-01',fechaActual='2020-01-20',cuentas=[{id:'p',tipo:'pagos',nombre:'Cuenta normal',activa:true},{id:'a',tipo:'ahorro',nombre:'Ahorro',activa:true}];
 const p={id_partida:'luz',partida:'Luz',tipo:'gasto',grupo:'Fijos',es_recibo_fijo:true,importe_previsto:80,pendiente_previsto:80,previsto:8000,real:0,restante:8000,cantidad:0,activa_maestro:true,activa_ejercicio:true,desviacionCent:8000};
@@ -168,7 +169,7 @@ test('pendientes: incluye cobros, gastos parciales y el objetivo de ahorro sin c
  const html=vistaPresupuesto(rr,'pendientes',null,cuentas);
  for(const id of ['luz','nom','oc'])assert.ok(html.includes('data-id="'+id+'"'));
  assert.doesNotMatch(html,/data-id="pagado"|data-id="cero"/);
- assert.match(html,/Ahorro del mes<\/h3>/);assert.match(html,/Por aportar/);
+ assert.match(html,/Ahorro del mes<\/h3>/);assert.match(html,/Pendiente/);assert.doesNotMatch(html,/Por aportar/);
  assert.doesNotMatch(vistaPresupuesto({...rr,aportado:30000},'pendientes'),/Aportación al ahorro<\/span>/);
  assert.doesNotMatch(vistaPresupuesto({...rr,cerrado:true},'pendientes'),/Aportación al ahorro<\/span>|data-id="nom"/);
  assert.equal(rr.gastosPendientes,8000);
@@ -363,4 +364,22 @@ test('totales de las carpetas de ingresos y ahorro incluyen sus traspasos una so
  assert.ok(ahorro.includes('<small>Previsto</small><b>'+euro(30000)));
  assert.ok(ahorro.includes('<small>Real</small><b>'+euro(10000)));
  assert.ok(ahorro.includes('<small>Pendiente</small><b>'+euro(20000)));
+});
+
+test('ahorro del mes: misma visualización que el presupuesto, desviación solo con real o mes cerrado',()=>{
+ const rr={...r,objetivoAhorroMes:30000,aportado:0,retirado:60000};
+ assert.deepEqual(totalesTraspaso(rr,'ahorro'),{previsto:30000,real:0,restante:30000,desviacion:null});
+ const fila=filaTraspasos(rr,'ahorro');
+ assert.match(fila,/<small>Desv\.<\/small><b class="">—<\/b>/);
+ assert.ok(fila.includes('<small>Pendiente</small><b>'+euro(30000)));
+ assert.doesNotMatch(fila,/Por aportar/);
+ const html=vistaPresupuesto(rr,'todo',null,cuentas);
+ const cabecera=[...html.matchAll(/<summary class="carpeta-cabecera">[\s\S]*?<\/summary>/g)].map(m=>m[0]).find(s=>s.includes('>Ahorro del mes</h3>'));
+ assert.match(cabecera,/<small>Desv\.<\/small><b class="">—<\/b>/);
+ assert.ok(cabecera.includes('<small>Pendiente</small><b>'+euro(30000)));
+ assert.deepEqual(totalesTraspaso({...rr,aportado:15000},'ahorro'),{previsto:30000,real:15000,restante:15000,desviacion:-15000});
+ assert.deepEqual(totalesTraspaso({...rr,aportado:35000},'ahorro'),{previsto:30000,real:35000,restante:0,desviacion:5000});
+ assert.deepEqual(totalesTraspaso({...rr,cerrado:true},'ahorro'),{previsto:30000,real:0,restante:0,desviacion:-30000});
+ // La lógica de entradas entre cuentas no cambia.
+ assert.equal(totalesTraspaso({...rr,traspasoEntradaPrevisto:60000},'entrada').desviacion,-60000);
 });

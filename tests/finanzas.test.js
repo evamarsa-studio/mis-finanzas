@@ -268,7 +268,7 @@ test('la aportación prevista suma objetivo habitual y extras destinadas al ahor
  assert.equal(r.aportado,0);
  const html=vistaPresupuesto(r,'todo');
  assert.ok(html.includes('<small>Previsto</small><b class="objetivo">'+euro(307143)));
- assert.ok(html.includes('<small>Por aportar</small><b>'+euro(307143)));
+ assert.ok(html.includes('<small>Pendiente</small><b>'+euro(307143)));
  assert.match(html,/Ahorro del mes/);
 });
 
