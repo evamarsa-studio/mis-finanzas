@@ -367,7 +367,7 @@ test('partidas: una sola sección con carpetas, subgrupos y nombres reales, y op
  const r=resumenMes(d,mes,mes);
  const menu=vistaConfiguracion(d,r,'',2030,1);
  assert.match(menu,/data-section="partidas"/);assert.doesNotMatch(menu,/data-section="catalogo"/);
- const html=vistaConfiguracion(d,r,'partidas',2030,1);
+ const html=vistaConfiguracion(d,r,'partidas',2030,1,new Set(),true);
  assert.ok(html.indexOf('Ingresos')<html.indexOf('Nómina'));
  assert.ok(html.indexOf('Familia')<html.indexOf('Seguro médico'));
  assert.ok(html.indexOf('Equipamiento')<html.indexOf('Cuna'));
@@ -375,7 +375,7 @@ test('partidas: una sola sección con carpetas, subgrupos y nombres reales, y op
  assert.equal((html.match(/data-action="editar-partida" data-id="c"/g)||[]).length,1);
  assert.match(html,/data-action="editar-grupo" data-tipo="gasto" data-grupo="Maternidad"/);
  assert.match(html,/data-action="editar-partida" data-tipo="gasto" data-grupo="Maternidad" data-subtipo="s1"/);
- assert.match(html,/Inactiva/);
+ assert.match(html,/Fuera de vigencia/);
  const cerrado=vistaConfiguracion(d,r,'partidas',2030,1,new Set(['sub:s1']));
  assert.match(cerrado,/data-carpeta="sub:s1" >/);assert.doesNotMatch(cerrado,/data-carpeta="sub:s1" open/);
 });
@@ -391,4 +391,40 @@ test('renombrar el grupo conserva la clave, el cálculo y la búsqueda por el nu
  assert.equal(r.saldoPagos,resumenMes(datos,mes,mes).saldoPagos);
  const html=vistaPresupuesto(r,'todo',null,[],null,null,'familia');
  assert.match(html,/group-title">Familia</);assert.match(html,/Cuna/);
+});
+
+test('vigencia: los tres niveles filtran por fechas comunes y el catálogo recupera los elementos fuera de vigencia',async()=>{
+ const {vigentePartidaEjercicio,vigentePartidaMes}=await import('../src/utilidades/clasificacion.js');
+ const d=structuredClone(datos);
+ d.grupos_partidas=[{tipo:'gasto',nombre:'Vehículo',fecha_inicio:'2030-01-01',fecha_fin:'2030-06-30'}];
+ d.subtipos_partidas=[{id:'s',tipo:'gasto',grupo:'Vehículo',nombre:'Seguro',activa:true,fecha_inicio:'2030-02-01',fecha_fin:'2030-05-31'}];
+ d.partidas=[{id:'p',tipo:'gasto',grupo:'Vehículo',id_subtipo:'s',nombre:'Seguro coche',activa:true,fecha_inicio:'2030-03-01',fecha_fin:'2030-12-31'}];
+ const p=d.partidas[0];
+ assert.equal(vigentePartidaEjercicio(d,p,2030),true);
+ assert.equal(vigentePartidaEjercicio(d,p,2031),false);
+ assert.equal(vigentePartidaMes(d,p,'2030-02-01'),false);
+ assert.equal(vigentePartidaMes(d,p,'2030-03-01'),true);
+ assert.equal(vigentePartidaMes(d,p,'2030-06-01'),false);
+ d.subtipos_partidas[0].fecha_fin='2030-03-10';
+ p.fecha_inicio='2030-03-20';assert.equal(vigentePartidaMes(d,p,'2030-03-01'),false);assert.equal(vigentePartidaEjercicio(d,p,2030),false);
+ const r=resumenMes(d,mes,mes);
+ assert.doesNotMatch(vistaConfiguracion(d,r,'partidas',2030,1),/Editar Seguro coche/);
+ assert.match(vistaConfiguracion(d,r,'partidas',2030,1,new Set(),true),/Editar Seguro coche/);
+ assert.match(vistaConfiguracion(d,r,'partidas',2030,1,new Set(),true),/Fuera de vigencia/);
+});
+test('vigencia de una partida en el presupuesto mensual conserva importes y movimientos históricos visibles',()=>{
+ const d=structuredClone(datos);
+ d.grupos_partidas=[{tipo:'gasto',nombre:'Fijos'}];
+ d.partidas=[{id:'p',nombre:'Seguro',tipo:'gasto',grupo:'Fijos',activa:true,fecha_inicio:'2030-02-01',orden:10}];
+ const fila={...d.vista_control_mensual[0],id_partida:'p',partida:'Seguro',tipo:'gasto',grupo:'Fijos',activa_maestro:true,activa_ejercicio:true,importe_previsto:0,importe_real:0,pendiente_previsto:0,numero_movimientos:0};
+ d.vista_control_mensual=[fila];
+ let r=resumenMes(d,mes,mes);
+ assert.equal(r.partidas[0].vigente,false);
+ assert.doesNotMatch(vistaPresupuesto(r,'todo'),/data-id="p"/);
+ assert.doesNotMatch(vistaConfiguracion(d,r,'mensual',2030,1),/data-id="p"/);
+ fila.importe_real=50;fila.numero_movimientos=1;
+ r=resumenMes(d,mes,mes);
+ assert.match(vistaPresupuesto(r,'todo'),/data-id="p"/);
+ assert.match(vistaPresupuesto(r,'todo'),/Fuera de vigencia/);
+ assert.match(vistaConfiguracion(d,r,'mensual',2030,1),/data-id="p"/);
 });

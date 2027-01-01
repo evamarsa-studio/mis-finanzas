@@ -405,3 +405,12 @@ test('formulario de partida permite presupuesto cero, meses exactos y conserva l
  f.set('base_importe','25,50');f.append('base_meses','2');f.append('base_meses','5');
  assert.deepEqual(leerPresupuestoBase(f,2027),{p_ejercicio:2027,p_importe_previsto:25.5,p_meses:[2,5],p_activa:true,p_desde_mes:1,p_sobrescribir_manuales:false});
 });
+
+test('las fechas del maestro son opcionales para el histórico y no admiten un fin anterior al inicio',async()=>{
+ const {leerVigencia}=await import('../src/componentes/formularios.js');
+ const f=new FormData();
+ assert.deepEqual(leerVigencia(f),{fecha_inicio:null,fecha_fin:null});
+ f.set('fecha_inicio','2027-07-01');f.set('fecha_fin','2027-06-30');
+ assert.throws(()=>leerVigencia(f),/anterior/);
+ f.set('fecha_fin','2028-12-31');assert.deepEqual(leerVigencia(f),{fecha_inicio:'2027-07-01',fecha_fin:'2028-12-31'});
+});

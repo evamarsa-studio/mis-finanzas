@@ -63,8 +63,9 @@ export function coincidePartida(p,busqueda='',categoria='todos',subgrupo='todos'
  const texto=normalizar([p.partida??p.nombre,grupo,p.grupo,p.nombre_grupo,p.subtipo,nombreSubgrupo(p),grupoIngreso(p),tipo].join(' '));
  return normalizar(busqueda).split(/\s+/).every(t=>texto.includes(t));
 }
+export const partidaVisible=p=>p.vigente!==false&&p.activa_maestro&&p.activa_ejercicio||Boolean(p.cantidad)||p.previsto>0;
 export function filasPresupuesto(r,filtro,busqueda='',categoria='todos',subgrupo='todos'){
- return r.partidas.filter(p=>(p.activa_maestro&&p.activa_ejercicio||p.cantidad||p.previsto>0) &&
+ return r.partidas.filter(p=>partidaVisible(p) &&
   (filtro==='pendientes'?p.previsto>0&&p.restante>0&&!r.cerrado:['rapido','disfrute'].includes(filtro)?esRegistroRapido(p):true) &&
   coincidePartida(p,busqueda,categoria,subgrupo));
 }

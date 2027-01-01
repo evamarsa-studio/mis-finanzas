@@ -1,7 +1,7 @@
 import {esc,cent,euro,today,monthOf,shiftMonth,monthName} from '../utilidades/formato.js';
 import {insert,update,remove,api,rpc} from '../servicios/api.js';
 import {importeSugerido,resumenMes} from '../utilidades/finanzas.js';
-import {nombreGrupo} from '../utilidades/clasificacion.js';
+import {nombreGrupo,vigentePartidaEjercicio,vigentePartidaMes} from '../utilidades/clasificacion.js';
 const dlg=()=>document.getElementById('dialog');
 const opt=(v,n,sel)=>'<option value="'+esc(v)+'" '+(String(v)===String(sel)?'selected':'')+'>'+esc(n)+'</option>';
 const entrada=(nombre,label,valor='',extra='')=>'<label>'+label+'<input name="'+nombre+'" value="'+esc(valor)+'" '+extra+'></label>';
@@ -17,7 +17,7 @@ function formulario(titulo,contenido,guardar,{texto='Guardar',borrar,alAbrir}={}
  form.querySelectorAll('[data-cancel]').forEach(x=>x.onclick=()=>dialog.close());
  if(borrar)form.querySelector('[data-delete]').onclick=async()=>{if(!confirm('¿Eliminar este movimiento?'))return;try{await borrar();dialog.close();await contexto.actualizar('Movimiento eliminado');}catch(e){error.textContent=e.message;}};
  form.addEventListener('submit',async e=>{e.preventDefault();error.textContent='';boton.disabled=true;const original=boton.textContent;boton.textContent='Guardando…';
-  try{const resultado=await guardar(new FormData(form),form);dialog.close();await contexto.actualizar(resultado||'Guardado correctamente');}
+  try{const resultado=await guardar(new FormData(form),form);dialog.close();if(typeof resultado==='function'){resultado();return;}await contexto.actualizar(resultado||'Guardado correctamente');}
   catch(e){error.textContent=e.message||String(e);boton.disabled=false;boton.textContent=original;}
  });
  if(!dialog.open)dialog.showModal();
@@ -58,7 +58,7 @@ export function movimiento(idPartida,idMovimiento,direccionTraspaso=null){
  if(t==='traspaso'){
  campos.innerHTML=seleccion('id_cuenta','Cuenta de origen',opcionesCuenta(origenes),v?.id_cuenta||(direccionTraspaso==='entrada'?ahorro?.id:pagos?.id))+seleccion('id_cuenta_destino','Cuenta de destino',opcionesCuenta(destinos),v?.id_cuenta_destino||(direccionTraspaso==='entrada'?pagos?.id:ahorro?.id));
  }else{
- const opciones=datos.partidas.filter(p=>p.tipo===t&&(p.activa||p.id===v?.id_partida)).sort((a,b)=>a.orden-b.orden).map(p=>[p.id,p.nombre]);
+ const opciones=datos.partidas.filter(p=>p.tipo===t&&(p.id===v?.id_partida||vigentePartidaMes(datos,p,mes))).sort((a,b)=>a.orden-b.orden).map(p=>[p.id,p.nombre]);
  campos.innerHTML=seleccion('id_partida','Partida',opciones,v?.id_partida||idPartida)+seleccion('id_cuenta','Cuenta',opcCuentas,v?.id_cuenta||pagos?.id);
  }
  }
@@ -94,11 +94,11 @@ const nombresMeses=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Ag
 function camposBase(b,anio){
  const desde=anio===Number(today().slice(0,4))?Number(today().slice(5,7)):1;
  return money('base_importe','Importe por cargo (€)',b?.importe_previsto??0)+check('base_activa','Partida activa en '+anio,b?.activa??true)+
- '<label>Meses de aplicación</label><div class="subtabs frecuencia"><button type="button" data-schedule="mensual">Mensual</button><button type="button" data-schedule="trimestral">Trimestral</button><button type="button" data-schedule="semestral">Semestral</button><button type="button" data-schedule="anual">Anual</button></div><div class="months">'+nombresMeses.map((n,i)=>'<label><input type="checkbox" name="base_meses" value="'+(i+1)+'" '+(b?.meses?.includes(i+1)?'checked':'')+'> '+n.slice(0,3)+'</label>').join('')+'</div>'+
- seleccion('base_desde','Aplicar cambios desde',nombresMeses.map((x,i)=>[i+1,x]),desde)+check('base_mantener','Conservar los ajustes manuales',true)+'<p class="muted small">Sin meses marcados, el presupuesto queda a cero. Los meses cerrados permanecen intactos.</p>';
+ '<label>Meses de aplicación</label><div class="subtabs frecuencia"><button type="button" data-schedule="mensual">Mensual</button><button type="button" data-schedule="bimestral">Bimestral</button><button type="button" data-schedule="trimestral">Trimestral</button><button type="button" data-schedule="semestral">Semestral</button><button type="button" data-schedule="anual">Anual</button></div><div class="months">'+nombresMeses.map((n,i)=>'<label><input type="checkbox" name="base_meses" value="'+(i+1)+'" '+(b?.meses?.includes(i+1)?'checked':'')+'> '+n.slice(0,3)+'</label>').join('')+'</div>'+
+ seleccion('base_desde','Aplicar cambios desde',nombresMeses.map((x,i)=>[i+1,x]),desde)+check('base_mantener','Conservar los ajustes manuales',true)+'<p class="muted small">Sin meses marcados, el presupuesto queda a cero. Solo se aplica durante la vigencia del catálogo. Los meses cerrados permanecen intactos.</p>';
 }
 function prepararFrecuenciaBase(contenedor){
- const frecuencias={mensual:[1,2,3,4,5,6,7,8,9,10,11,12],trimestral:[1,4,7,10],semestral:[1,7],anual:[1]};
+ const frecuencias={mensual:[1,2,3,4,5,6,7,8,9,10,11,12],bimestral:[1,3,5,7,9,11],trimestral:[1,4,7,10],semestral:[1,7],anual:[1]};
  contenedor.querySelectorAll('[data-schedule]').forEach(btn=>btn.onclick=()=>contenedor.querySelectorAll('[name=base_meses]').forEach(c=>c.checked=frecuencias[btn.dataset.schedule].includes(Number(c.value))));
 }
 export function leerPresupuestoBase(fd,anio){
@@ -119,22 +119,32 @@ export function cuenta(id){
  if(c&&(c.fecha_apertura!==payload.fecha_apertura||Number(c.saldo_inicial)!==payload.saldo_inicial)&&!confirm('Este cambio modifica todos los saldos históricos de la cuenta. ¿Continuar?'))throw new Error('Cambio de saldo inicial cancelado.');
  if(c)await update('cuentas',id,payload);else await insert('cuentas',payload);return 'Cuenta guardada';});
 }
+function camposVigencia(ficha){
+ const anio=contexto.estado.ejercicioConfig||Number(contexto.estado.mes.slice(0,4));
+ const inicioNuevo=anio===Number(today().slice(0,4))?today():anio+'-01-01';
+ return '<div class="partida-base-form"><h3>Vigencia</h3>'+entrada('fecha_inicio','Fecha de inicio',ficha?ficha.fecha_inicio||'':inicioNuevo,'type="date"')+entrada('fecha_fin','Fecha de fin (opcional)',ficha?.fecha_fin||'','type="date"')+'<p class="muted small">Sin fecha de fin, seguirá disponible en futuros ejercicios. No se eliminan movimientos ni meses cerrados.</p></div>';
+}
+export function leerVigencia(fd){
+ const fecha_inicio=String(fd.get('fecha_inicio')||'')||null,fecha_fin=String(fd.get('fecha_fin')||'')||null;
+ if(fecha_inicio&&fecha_fin&&fecha_fin<fecha_inicio)throw new Error('La fecha de fin no puede ser anterior a la de inicio.');
+ return {fecha_inicio,fecha_fin};
+}
 export function grupoPartida(tipo,codigo){
  const {datos}=contexto.estado,grupos=datos.grupos_partidas||[];
  if(!['ingreso','gasto'].includes(tipo))throw new Error('Tipo contable no válido.');
  const existente=codigo?grupos.find(g=>g.tipo===tipo&&g.nombre===codigo):null;
  if(codigo&&!existente)throw new Error('El grupo no existe.');
- formulario(existente?'Editar grupo':'Nuevo grupo de '+(tipo==='ingreso'?'ingresos':'gastos'),entrada('nombre','Nombre del grupo',nombreGrupo(existente),'maxlength="80" required'),
+ formulario(existente?'Editar grupo':'Nuevo grupo de '+(tipo==='ingreso'?'ingresos':'gastos'),entrada('nombre','Nombre del grupo',nombreGrupo(existente),'maxlength="80" required')+camposVigencia(existente),
  async fd=>{const nombre=String(fd.get('nombre')||'').trim();
   if(!nombre)throw new Error('Escribe un nombre.');
   if(grupos.some(g=>g.tipo===tipo&&g.nombre!==codigo&&nombreGrupo(g).toLocaleLowerCase('es')===nombre.toLocaleLowerCase('es')))throw new Error('Ese grupo ya existe.');
   // El código original es la clave de las partidas. Cambiar solo el título conserva todas las relaciones.
   if(existente){
-   await rpc('renombrar_grupo_partida',{p_tipo:tipo,p_grupo:codigo,p_nombre:nombre});
+   const fechas=leerVigencia(fd);await rpc('actualizar_grupo_partida',{p_tipo:tipo,p_grupo:codigo,p_nombre:nombre,p_inicio:fechas.fecha_inicio,p_fin:fechas.fecha_fin});
    return 'Grupo actualizado';
   }
   const clave=grupos.some(g=>g.tipo===tipo&&g.nombre===nombre)?'grupo-'+crypto.randomUUID():nombre;
-  const guardado=await insert('grupos_partidas',{tipo,nombre:clave,nombre_visible:clave===nombre?null:nombre});
+  const guardado=await insert('grupos_partidas',{tipo,nombre:clave,nombre_visible:clave===nombre?null:nombre,...leerVigencia(fd)});
   if(!guardado?.length)throw new Error('No se guardó el grupo.');
   return 'Grupo creado';
  });
@@ -143,11 +153,11 @@ export function subtipoPartida(id,tipo,grupo){
  const {datos}=contexto.estado,s=datos.subtipos_partidas.find(x=>x.id===id);
  tipo=s?.tipo||tipo;grupo=s?.grupo||grupo;
  if(!datos.grupos_partidas.some(g=>g.tipo===tipo&&g.nombre===grupo))throw new Error('El grupo no existe.');
- formulario(s?'Editar subgrupo':'Nuevo subgrupo', '<p class="muted">'+esc(nombreGrupo(datos.grupos_partidas.find(g=>g.tipo===tipo&&g.nombre===grupo)))+' · '+(tipo==='gasto'?'Gastos':'Ingresos')+'</p>'+entrada('nombre','Nombre del subgrupo',s?.nombre||'','maxlength="80" required')+check('activa','Activo',s?.activa??true),
+ formulario(s?'Editar subgrupo':'Nuevo subgrupo', '<p class="muted">'+esc(nombreGrupo(datos.grupos_partidas.find(g=>g.tipo===tipo&&g.nombre===grupo)))+' · '+(tipo==='gasto'?'Gastos':'Ingresos')+'</p>'+entrada('nombre','Nombre del subgrupo',s?.nombre||'','maxlength="80" required')+camposVigencia(s)+(s?.activa===false?check('reactivar','Reactivar subgrupo archivado',false):''),
  async fd=>{const nombre=String(fd.get('nombre')||'').trim();
   if(!nombre)throw new Error('Escribe un nombre.');
   if(datos.subtipos_partidas.some(x=>x.id!==id&&x.tipo===tipo&&x.grupo===grupo&&x.nombre.toLocaleLowerCase('es')===nombre.toLocaleLowerCase('es')))throw new Error('Ese subgrupo ya existe.');
-  const payload={tipo,grupo,nombre,activa:fd.has('activa')};
+  const payload={tipo,grupo,nombre,activa:s?.activa!==false||fd.has('reactivar'),...leerVigencia(fd)};
   const guardado=s?await update('subtipos_partidas',s.id,payload):await insert('subtipos_partidas',payload);
   if(!guardado?.length)throw new Error('No se guardó el subgrupo.');
   return 'Subgrupo guardado';
@@ -157,26 +167,23 @@ export function partida(id,tipoElegido,grupoElegido,subgrupoElegido){
  const {datos}=contexto.estado,p=datos.partidas.find(x=>x.id===id),grupos=datos.grupos_partidas||[],subtipos=datos.subtipos_partidas||[],orden=Math.max(0,...datos.partidas.map(x=>x.orden))+10;
  if(!grupos.length)throw new Error('Crea primero un grupo en Configuración → Partidas.');
  const tipoInicial=p?.tipo||tipoElegido||'gasto';
- const ejercicios=datos.ejercicios.filter(e=>e.estado!=='cerrado').slice().sort((a,b)=>a.anio-b.anio),anioActual=contexto.estado.ejercicioConfig||Number(contexto.estado.mes.slice(0,4)),anioInicial=ejercicios.some(e=>e.anio===anioActual)?anioActual:ejercicios[0]?.anio??'';
- formulario(p?'Editar partida':'Nueva partida',entrada('nombre','Nombre',p?.nombre||'','maxlength="100" required')+
+ formulario(p?'Editar partida':'Nueva partida · 1 de 2',entrada('nombre','Nombre',p?.nombre||'','maxlength="100" required')+
  seleccion('tipo','Tipo contable',[['gasto','Gasto'],['ingreso','Ingreso']],tipoInicial)+
  '<div id="grupo-partida"></div><div id="subtipo-partida"></div>'+
- check('es_recibo_fijo','Recibo o ingreso único por mes',p?.es_recibo_fijo??false)+entrada('orden','Orden de presentación',p?.orden??orden,'type="number" step="1" required')+check('activa','Partida activa en el catálogo',p?.activa??true)+'<div class="partida-base-form"><h3>Presupuesto base</h3>'+seleccion('base_ejercicio','Ejercicio',[['','Solo catálogo (sin cambiar presupuesto)'],...ejercicios.map(e=>[e.anio,String(e.anio)])],anioInicial)+'<div id="campos-base-partida"></div></div>',
+ check('es_recibo_fijo','Recibo o ingreso único por mes',p?.es_recibo_fijo??false)+entrada('orden','Orden de presentación',p?.orden??orden,'type="number" step="1" required')+camposVigencia(p)+(p?.activa===false?check('reactivar','Reactivar partida archivada',false):''),
  async fd=>{const tipo=String(fd.get('tipo')),grupo=String(fd.get('grupo')||''),id_subtipo=String(fd.get('id_subtipo')||'')||null,nombre=String(fd.get('nombre')||'').trim();
   if(!nombre||!grupos.some(g=>g.tipo===tipo&&g.nombre===grupo))throw new Error('Introduce un nombre y un grupo válido.');
   if(id_subtipo&&!subtipos.some(s=>s.id===id_subtipo&&s.tipo===tipo&&s.grupo===grupo&&(s.activa||s.id===p?.id_subtipo)))throw new Error('Selecciona un subgrupo de ese grupo.');
-  const payload={nombre,tipo,grupo,id_subtipo,es_recibo_fijo:fd.has('es_recibo_fijo'),orden:Number(fd.get('orden')),activa:fd.has('activa')};
-  const anio=Number(fd.get('base_ejercicio'));
-  let base=null;
-  if(anio){
-   if(!ejercicios.some(e=>e.anio===anio))throw new Error('Selecciona un ejercicio abierto.');
-   const nuevo=leerPresupuestoBase(fd,anio),anterior=datos.presupuesto_base.find(b=>b.ejercicio===anio&&b.id_partida===p?.id);
-   if(!anterior||Number(anterior.importe_previsto)!==nuevo.p_importe_previsto||anterior.activa!==nuevo.p_activa||JSON.stringify(anterior.meses.slice().sort((a,b)=>a-b))!==JSON.stringify(nuevo.p_meses)||nuevo.p_sobrescribir_manuales)base=nuevo;
+  const payload={nombre,tipo,grupo,id_subtipo,es_recibo_fijo:fd.has('es_recibo_fijo'),orden:Number(fd.get('orden')),activa:p?.activa!==false||fd.has('reactivar'),...leerVigencia(fd)};
+  if(!p){
+   const ejercicios=datos.ejercicios.filter(e=>e.estado!=='cerrado'&&vigentePartidaEjercicio(datos,payload,e.anio)).slice().sort((a,b)=>a.anio-b.anio);
+   if(!ejercicios.length)throw new Error('No hay un ejercicio abierto dentro de esta vigencia. Crea el ejercicio antes de dar de alta la partida.');
+   return ()=>altaPresupuestoBase(payload,ejercicios);
   }
-  const guardado=await rpc('guardar_partida_con_base',{p_id:p?.id??null,p_partida:payload,p_base:base});
+  const guardado=await rpc('guardar_partida_con_base',{p_id:p.id,p_partida:payload,p_base:null});
   if(!guardado)throw new Error('No se guardó la partida.');
-  return base?'Partida y presupuesto base guardados':'Partida guardada';
- },{alAbrir:form=>{
+  return 'Partida actualizada';
+ },{texto:p?'Guardar':'Continuar',alAbrir:form=>{
   const campoGrupo=form.querySelector('#grupo-partida'),campoSubtipo=form.querySelector('#subtipo-partida');
   function dibujarSubtipo(elegido=''){
    const tipo=form.elements.tipo.value,grupo=form.elements.grupo?.value;
@@ -190,13 +197,23 @@ export function partida(id,tipoElegido,grupoElegido,subgrupoElegido){
    dibujarSubtipo(subtipo);
   }
   form.elements.tipo.addEventListener('change',()=>dibujarGrupo());dibujarGrupo(p?.grupo||grupoElegido||'',p?.id_subtipo||subgrupoElegido||'');
-  const camposBasePartida=form.querySelector('#campos-base-partida');
-  function dibujarBase(){
-   const anio=Number(form.elements.base_ejercicio.value),b=datos.presupuesto_base.find(x=>x.ejercicio===anio&&x.id_partida===p?.id);
-   camposBasePartida.innerHTML=anio?camposBase(b,anio):'';
-   prepararFrecuenciaBase(camposBasePartida);
-  }
-  form.elements.base_ejercicio.addEventListener('change',dibujarBase);dibujarBase();
+ }});
+}
+function altaPresupuestoBase(payload,ejercicios){
+ const anioActual=contexto.estado.ejercicioConfig||Number(contexto.estado.mes.slice(0,4)),anioInicial=ejercicios.some(e=>e.anio===anioActual)?anioActual:ejercicios[0].anio;
+ formulario('Presupuesto base · 2 de 2','<strong>'+esc(payload.nombre)+'</strong>'+seleccion('base_ejercicio','Ejercicio',ejercicios.map(e=>[e.anio,String(e.anio)]),anioInicial)+'<div class="partida-base-form" id="campos-base-partida"></div><p class="muted small">Puedes indicar importe cero. Si cancelas, no se creará ni la partida ni su presupuesto.</p>',
+ async fd=>{
+  const anio=Number(fd.get('base_ejercicio'));
+  if(!ejercicios.some(e=>e.anio===anio))throw new Error('Selecciona un ejercicio abierto.');
+  const base=leerPresupuestoBase(fd,anio);
+  const guardado=await rpc('guardar_partida_con_base',{p_id:null,p_partida:payload,p_base:base});
+  if(!guardado)throw new Error('No se guardó la partida.');
+  contexto.estado.ejercicioConfig=anio;
+  return 'Partida y presupuesto base guardados';
+ },{texto:'Crear partida',alAbrir:form=>{
+  const contenedor=form.querySelector('#campos-base-partida');
+  function dibujar(){contenedor.innerHTML=camposBase(null,Number(form.elements.base_ejercicio.value));prepararFrecuenciaBase(contenedor);}
+  form.elements.base_ejercicio.addEventListener('change',dibujar);dibujar();
  }});
 }
 export function ejercicio(anio){
@@ -207,8 +224,8 @@ export function ejercicio(anio){
 }
 export function nuevoEjercicio(){
  const {datos,mes}=contexto.estado,anio=Math.max(...datos.ejercicios.map(e=>e.anio))+1;
- formulario('Crear ejercicio',entrada('anio','Año',anio,'type="number" min="2000" max="2200" required')+seleccion('origen','Duplicar presupuesto de',[['','Empezar vacío'],...datos.ejercicios.map(e=>[e.anio,String(e.anio)])],Number(mes.slice(0,4)))+'<p class="muted">Se copia el presupuesto base y los parámetros del ejercicio. Los movimientos reales y los ajustes manuales no se copian.</p>',
- async fd=>{const a=Number(fd.get('anio')),origen=fd.get('origen');await rpc('crear_ejercicio',{p_anio:a,p_copiar_desde:origen?Number(origen):null});contexto.estado.mes=a+'-01-01';return 'Ejercicio creado';});
+ formulario('Crear ejercicio',entrada('anio','Año',anio,'type="number" min="2000" max="2200" required')+seleccion('origen','Duplicar presupuesto de',[['','Estructura vigente sin importes'],...datos.ejercicios.map(e=>[e.anio,String(e.anio)])],Number(mes.slice(0,4)))+'<p class="muted">Se copia el presupuesto base del ejercicio elegido y la estructura vigente. Los movimientos reales y ajustes manuales no se copian.</p>',
+ async fd=>{const a=Number(fd.get('anio')),origen=fd.get('origen');await rpc('crear_ejercicio',{p_anio:a,p_copiar_desde:origen?Number(origen):null});contexto.estado.mes=a+'-01-01';contexto.estado.ejercicioConfig=a;contexto.estado.mesConfig=1;return 'Ejercicio creado';});
 }
 export function cierre(r,reabrir){
  const anio=Number(r.mes.slice(0,4)),m=Number(r.mes.slice(5,7));
