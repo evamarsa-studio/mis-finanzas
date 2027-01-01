@@ -99,14 +99,16 @@ test('desviación definitiva: solo se suma la diferencia de meses cerrados, no l
  assert.equal(t.filas[1].desviacion,null);
  assert.equal(comparar(m,'ingreso').desviacion,10000);
 });
-test('evolución del ahorro: inicio real, saldo actual y continuación proyectada unidos sin una tercera línea',()=>{
+test('evolución del ahorro: saldo previsto y real son curvas independientes',()=>{
  const plan=planAhorro(d,2027,ahora),p=evolucionAhorro(plan,ahora);
  assert.equal(plan.saldoInicial,1660000);
- assert.deepEqual(p[0],{etiqueta:'Inicio',real:1660000,proyeccion:null});
- assert.deepEqual(p[1],{etiqueta:'Hoy',real:1600000,proyeccion:1600000});
- assert.deepEqual(p[2],{etiqueta:'ene',real:null,proyeccion:1630000});
- assert.equal(p.at(-1).proyeccion,1960000);
+ assert.deepEqual(p[0],{etiqueta:'Inicio',real:1660000,previsto:1660000});
+ assert.deepEqual(p[1],{etiqueta:'ene*',real:1600000,previsto:1690000});
+ assert.equal(p[1].real-p[1].previsto,-90000);
+ assert.deepEqual(p[2],{etiqueta:'feb',real:null,previsto:1720000});
+ assert.equal(p.at(-1).previsto,2020000);
  assert.equal(p.at(-1).real,null);
+ assert.equal(plan.proyeccion,1960000);
 });
 test('una aportación real actualiza el saldo inmediatamente sin duplicarse en la proyección',()=>{
  const x=structuredClone(d);
@@ -117,6 +119,7 @@ test('una aportación real actualiza el saldo inmediatamente sin duplicarse en l
  const p=planAhorro(x,2027,ahora);
  assert.equal(p.actual,1630000);assert.equal(p.proyeccion,1960000);
  assert.equal(evolucionAhorro(p,ahora)[1].real,1630000);
+ assert.equal(evolucionAhorro(p,ahora)[1].previsto,1690000);
 });
 test('distribución real y prevista: cada quesito suma su propia métrica y omite ceros',()=>{
  const m=resumenEjercicio(d,2027,ahora),t=estadisticasGastos(m,{nivel:'subgrupos'});
@@ -140,7 +143,8 @@ test('quesito solo en grupos/subgrupos y valores según periodo; por partidas so
  assert.doesNotMatch(lista,/class="analitica-quesito"/);
  assert.match(lista,/analitica-distribucion-fila/);
  const ahorro=vistaAnalitica(d,{anio:2027,periodo:'anio',seccion:'ahorro'});
- assert.doesNotMatch(ahorro,/Plan de saldo/);
+ assert.match(ahorro,/Saldo previsto/);assert.match(ahorro,/Saldo real/);assert.doesNotMatch(ahorro,/Objetivo hasta hoy|Objetivo anual completo/);
+ assert.match(ahorro,/Resultados a día de hoy/);assert.match(ahorro,/Objetivo anual/);
  assert.match(ahorro,/Saldo al empezar 2027/);
  const presupuesto=vistaAnalitica(d,{anio:2027,periodo:'anio',seccion:'comparativa'});
  assert.match(presupuesto,/Desviación al cierre/);

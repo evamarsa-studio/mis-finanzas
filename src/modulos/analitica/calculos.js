@@ -113,24 +113,16 @@ export function totalesAhorro(filas){
 }
 
 
-// Una sola trayectoria: saldo real hasta hoy y continuación estimada.
-// El punto de hoy conecta las líneas, incluso antes de finalizar el mes.
+// Dos trayectorias independientes: el objetivo acumulado original no se
+// recalcula con el saldo real. Los meses futuros no contienen saldos reales.
 export function evolucionAhorro(plan,ahora=today()){
  const mesActual=monthOf(ahora);
- const puntos=[{etiqueta:'Inicio',real:plan.futuro?null:plan.saldoInicial,proyeccion:plan.futuro?plan.saldoInicial:null}];
+ const inicialReal=plan.futuro?null:plan.saldoInicial;
+ const puntos=[{etiqueta:'Inicio',real:inicialReal,previsto:plan.saldoInicial}];
  for(const r of plan.filas){
-  const etiqueta=shortMonth(r.mes);
-  if(r.mes<mesActual||r.cerrado){
-   puntos.push({etiqueta,real:r.saldoReal,proyeccion:null});
-  }else if(r.mes===mesActual){
-   puntos.push({etiqueta:'Hoy',real:plan.actual,proyeccion:plan.actual});
-   puntos.push({etiqueta,real:null,proyeccion:r.proyeccion});
-  }else{
-   // Si el último mes observado está cerrado, la proyección parte de ese saldo.
-   const anterior=puntos.at(-1);
-   if(anterior.proyeccion===null&&anterior.real!==null)anterior.proyeccion=anterior.real;
-   puntos.push({etiqueta,real:null,proyeccion:r.proyeccion});
-  }
+  const abierto=r.observable&&!r.cerrado;
+  const real=r.mes===mesActual&&abierto?plan.actual:r.saldoReal;
+  puntos.push({etiqueta:shortMonth(r.mes)+(abierto?'*':''),real,previsto:r.saldoPlan});
  }
  return puntos;
 }
