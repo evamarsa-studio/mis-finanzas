@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepararReal,datosReal,editorReal} from '../src/modulos/presupuesto/real.js';
-import {vistaPresupuesto} from '../src/modulos/presupuesto/vista.js';
+import {vistaPresupuesto,totalesCuadroMando} from '../src/modulos/presupuesto/vista.js';
 import {grupoVisual,moverPartida,cambiosOrden,guardarOrden} from '../src/modulos/presupuesto/orden.js';
 import {euro} from '../src/utilidades/formato.js';
 import {bloquesPresupuesto} from '../src/modulos/configuracion/vista.js';
@@ -146,17 +146,17 @@ test('si falla el guardado se intenta restaurar el orden de las partidas escrita
 });
 
 test('resultado previsto depende solo de ingresos y gastos presupuestados y tiene color por signo',()=>{
- const base={...r,ingresosPrevistos:250060,gastosPrevistos:270060,ingresosReales:350000,gastosReales:0,ingresosPendientes:0,gastosPendientes:0,saldoPagos:900000};
+ const base={...r,futuro:true,ingresosPrevistos:250060,gastosPrevistos:270060,ingresosReales:0,gastosReales:0,ingresosPendientes:250060,gastosPendientes:270060,saldoPagos:900000};
  const html=vistaPresupuesto(base,'todo',null,cuentas);
  assert.match(html,/presupuesto-resultado total-destacado total-negativo/);
- assert.ok(html.includes('Previsto</span><strong class="negative">'+euro(-20000)));
- assert.match(html,/aria-label="Resultado previsto del mes"/);
+ assert.ok(html.includes('Estimado al cierre</span><strong class="negative">'+euro(-20000)));
+ assert.match(html,/aria-label="Resultado estimado del mes"/);
  const positivo=vistaPresupuesto({...base,gastosPrevistos:150060},'todo',null,cuentas);
  assert.match(positivo,/presupuesto-resultado total-destacado total-positivo/);
- assert.ok(positivo.includes('Previsto</span><strong class="positive">'+euro(100000)));
+ assert.ok(positivo.includes('Estimado al cierre</span><strong class="positive">'+euro(100000)));
  const cero=vistaPresupuesto({...base,gastosPrevistos:250060},'todo',null,cuentas);
  assert.match(cero,/presupuesto-resultado total-destacado total-neutro/);
- assert.ok(cero.includes('Previsto</span><strong class="">'+euro(0)));
+ assert.ok(cero.includes('Estimado al cierre</span><strong class="">'+euro(0)));
 });
 
 test('pendientes: incluye cobros, gastos parciales y el objetivo de ahorro sin convertirlo en recibo',()=>{
@@ -194,12 +194,15 @@ test('buscador por nombre sin tildes y grupo, incluyendo filas calculadas',()=>{
  assert.match(traspaso,/Traspaso entre cuentas<\/span>/);
 });
 
-test('resultado: encabeza con el previsto, luego real y estimado, sin confundir el efecto de traspasos',()=>{
- const rr={...r,ingresosPrevistos:260000,gastosPrevistos:318000,entradasRegistradas:320000,salidasRegistradas:173000,entradasTotales:320000,salidasTotales:318000};
+test('resultado: las tres cifras principales son los totales estimados, sin mezclar el plan inicial',()=>{
+ const rr={...r,ingresosPrevistos:260000,gastosPrevistos:318000,gastosReales:173000,gastosPendientes:145000,entradasRegistradas:320000,salidasRegistradas:173000,entradasTotales:320000,salidasTotales:318000};
  const html=vistaPresupuesto(rr,'todo',null,cuentas);
  const resultado=html.split('<h3>Resultado</h3>')[1].split('</article>')[0];
- assert.ok(resultado.includes('Previsto</span><strong class="negative">'+euro(-58000)));
- assert.ok(resultado.includes('Real</span><strong class="positive">'+euro(147000)));
- assert.ok(resultado.includes('Estimado</span><strong class="positive">'+euro(2000)));
- assert.ok(resultado.indexOf('Previsto')<resultado.indexOf('Real')&&resultado.indexOf('Real')<resultado.indexOf('Estimado'));
+ assert.ok(html.includes('Total del mes</span><strong class="positive">'+euro(320000)));
+ assert.ok(html.includes('Total del mes</span><strong class="negative">'+euro(-318000)));
+ assert.ok(resultado.includes('Estimado al cierre</span><strong class="positive">'+euro(2000)));
+ assert.doesNotMatch(resultado,/Previsto|Real<\/span>|Pendiente/);
+ assert.deepEqual(totalesCuadroMando({...rr,salidasTotales:348000,salidasAhorroPagos:30000}),{ingresos:320000,gastos:318000,resultado:-28000,otrasSalidas:30000});
+ const ahorro=vistaPresupuesto({...rr,salidasTotales:348000,salidasAhorroPagos:30000},'todo',null,cuentas);
+ assert.ok(ahorro.includes('Ahorro aportado</span><strong class="negative">'+euro(-30000)));
 });
