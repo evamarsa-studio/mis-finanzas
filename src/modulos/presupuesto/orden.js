@@ -9,9 +9,25 @@ export function grupoVisual(p){
 }
 export const ordenGrupo=g=>({'Ingresos':0,'Deuda':1,'Gastos fijos':2,'Disfrute':3,'Gastos extraordinarios':5})[g]??4;
 
-export function filasPresupuesto(r,filtro){
- return r.partidas.filter(p=>(p.activa_maestro&&p.activa_ejercicio||p.cantidad||p.previsto>0) && (filtro==='pendientes'?p.tipo==='gasto'&&p.restante>0:filtro==='disfrute'?p.tipo==='gasto'&&(p.grupo==='Disfrute'||p.grupo==='Variables'):true));
+const normalizar=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+export const esRegistroRapido=p=>p.tipo==='gasto'&&(p.grupo==='Disfrute'||p.grupo==='Variables'||['supermercado','gasolina','vaper','otros gastos','otros gastos de pagos'].includes(normalizar(p.partida??p.nombre)));
+export const ordenGrupoRapido=g=>({'Disfrute':0,'Gastos fijos':1,'Gastos extraordinarios':2})[g]??3;
+export function coincidePartida(p,busqueda='',categoria='todos'){
+ const grupo=grupoVisual(p);
+ const tipo=p.tipo==='ingreso'?'ingresos':p.tipo==='gasto'?'gastos':'ahorro';
+ if(categoria!=='todos'&&categoria!==tipo&&categoria!==grupo)return false;
+ const texto=normalizar([p.partida??p.nombre,grupo,tipo].join(' '));
+ return normalizar(busqueda).split(/\s+/).every(t=>texto.includes(t));
 }
+export function filasPresupuesto(r,filtro,busqueda='',categoria='todos'){
+ return r.partidas.filter(p=>(p.activa_maestro&&p.activa_ejercicio||p.cantidad||p.previsto>0) &&
+  (filtro==='pendientes'?p.previsto>0&&p.restante>0&&!r.cerrado:['rapido','disfrute'].includes(filtro)?esRegistroRapido(p):true) &&
+  coincidePartida(p,busqueda,categoria));
+}
+export const mostrarAhorro=(r,filtro,busqueda='',categoria='todos')=>
+ (filtro==='todo'||filtro==='pendientes'&&!r.cerrado&&(r.objetivoAhorroMes??r.objetivo??0)>(r.aportado||0))&&
+ coincidePartida({partida:'Aportación al ahorro',grupo:'Ahorro del mes',tipo:'ahorro'},busqueda,categoria);
+export const mostrarTraspaso=(filtro,busqueda='',categoria='todos')=>filtro==='todo'&&coincidePartida({partida:'Traspaso entre cuentas',grupo:'Ingresos',tipo:'ingreso'},busqueda,categoria);
 export function moverPartida(ids,id,direccion){
  const i=ids.indexOf(id),j=i+direccion;
  if(i<0||![-1,1].includes(direccion)||j<0||j>=ids.length)return ids.slice();

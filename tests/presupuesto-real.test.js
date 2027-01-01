@@ -64,9 +64,9 @@ test('pendientes: un recibo liquidado ya no aparece aunque se acabe de guardar',
  assert.doesNotMatch(vistaPresupuesto({...r,partidas:[pp]},'pendientes',null,cuentas,'luz'),/data-id="luz"/);
  assert.match(vistaPresupuesto({...r,partidas:[pp]},'todo',null,cuentas,'luz'),/data-id="luz"/);
 });
-test('disfrute: incluye Disfrute y Variables con ambos iconos, no Fijos ni Extraordinarios',()=>{
+test('registro rápido: incluye Disfrute y Variables con ambos iconos, no recibos ni extraordinarios infrecuentes',()=>{
  const partidas=[p,{...p,id_partida:'ocio',grupo:'Disfrute'},{...p,id_partida:'comida',grupo:'Variables'},{...p,id_partida:'extra',grupo:'Extraordinarios'}];
- const html=vistaPresupuesto({...r,partidas},'disfrute',null,cuentas);
+ const html=vistaPresupuesto({...r,partidas},'rapido',null,cuentas);
  assert.match(html,/data-id="ocio"/);assert.match(html,/data-id="comida"/);
  assert.doesNotMatch(html,/data-id="luz"|data-id="extra"/);
  assert.equal((html.match(/class="budget-icon coin-btn"/g)||[]).length,2);
@@ -149,12 +149,47 @@ test('resultado previsto depende solo de ingresos y gastos presupuestados y tien
  const base={...r,ingresosPrevistos:250060,gastosPrevistos:270060,ingresosReales:350000,gastosReales:0,ingresosPendientes:0,gastosPendientes:0,saldoPagos:900000};
  const html=vistaPresupuesto(base,'todo',null,cuentas);
  assert.match(html,/presupuesto-resultado total-destacado total-negativo/);
- assert.ok(html.includes('Resultado previsto del mes</span><strong class="negative">'+euro(-20000)));
- assert.match(html,/Los ingresos previstos no cubren los gastos/);
+ assert.ok(html.includes('Previsto</span><strong class="negative">'+euro(-20000)));
+ assert.match(html,/aria-label="Resultado previsto del mes"/);
  const positivo=vistaPresupuesto({...base,gastosPrevistos:150060},'todo',null,cuentas);
  assert.match(positivo,/presupuesto-resultado total-destacado total-positivo/);
- assert.ok(positivo.includes('Resultado previsto del mes</span><strong class="positive">'+euro(100000)));
+ assert.ok(positivo.includes('Previsto</span><strong class="positive">'+euro(100000)));
  const cero=vistaPresupuesto({...base,gastosPrevistos:250060},'todo',null,cuentas);
  assert.match(cero,/presupuesto-resultado total-destacado total-neutro/);
- assert.ok(cero.includes('Resultado previsto del mes</span><strong class="">'+euro(0)));
+ assert.ok(cero.includes('Previsto</span><strong class="">'+euro(0)));
+});
+
+test('pendientes: incluye cobros, gastos parciales y el objetivo de ahorro sin convertirlo en recibo',()=>{
+ const partidas=[p,{...p,id_partida:'nom',partida:'Nómina',tipo:'ingreso',grupo:'Ingresos'},
+ {...p,id_partida:'oc',partida:'Restaurantes',grupo:'Disfrute',real:2000,restante:6000,cantidad:1},
+ {...p,id_partida:'pagado',restante:0,cantidad:1},{...p,id_partida:'cero',previsto:0,restante:0}];
+ const rr={...r,partidas,objetivoAhorroMes:30000,aportado:0};
+ const html=vistaPresupuesto(rr,'pendientes',null,cuentas);
+ for(const id of ['luz','nom','oc'])assert.ok(html.includes('data-id="'+id+'"'));
+ assert.doesNotMatch(html,/data-id="pagado"|data-id="cero"/);
+ assert.match(html,/Ahorro del mes<\/h3>/);assert.match(html,/Por aportar/);
+ assert.doesNotMatch(vistaPresupuesto({...rr,aportado:30000},'pendientes'),/Aportación al ahorro<\/span>/);
+ assert.doesNotMatch(vistaPresupuesto({...rr,cerrado:true},'pendientes'),/Aportación al ahorro<\/span>|data-id="nom"/);
+ assert.equal(rr.gastosPendientes,8000);
+});
+test('registro rápido ordena disfrute antes de fijos y extraordinarios; permite exceder el presupuesto',()=>{
+ const make=(id,nombre,grupo)=>({...p,id_partida:id,partida:nombre,grupo,restante:0,real:8000,cantidad:1});
+ const partidas=[make('vaper','Vaper','Variables'),make('gas','Gasolina','Variables'),make('super','Supermercado','Variables'),make('rest','Restaurantes/Ocio','Disfrute'),make('cap','Caprichos y compras','Disfrute'),make('otros','Otros gastos','Variables'),make('vet','Veterinario Lucy','Extraordinarios'),p];
+ const html=vistaPresupuesto({...r,partidas},'rapido',null,cuentas);
+ assert.deepEqual([...html.matchAll(/<h3 class="group-title">([^<]+)<\/h3>/g)].map(t=>t[1]),['Disfrute','Gastos fijos','Gastos extraordinarios']);
+ for(const id of ['rest','cap','gas','super','vaper','otros'])assert.ok(html.includes('data-id="'+id+'"'));
+ assert.doesNotMatch(html,/data-id="vet"|data-id="luz"/);
+ assert.match(html,/data-modo="monedas" data-id="super"/);
+});
+test('buscador por nombre sin tildes y grupo, incluyendo filas calculadas',()=>{
+ const partidas=[p,{...p,id_partida:'nom',partida:'Nómina neta',tipo:'ingreso',grupo:'Ingresos'},{...p,id_partida:'super',partida:'Supermercado',grupo:'Variables'}];
+ const rr={...r,partidas,objetivoAhorroMes:30000};
+ const buscar=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'nomina','Ingresos');
+ assert.match(buscar,/data-id="nom"/);assert.doesNotMatch(buscar,/data-id="luz"|data-id="super"|Traspaso entre cuentas<\/span>/);
+ const gastos=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','gastos');
+ assert.match(gastos,/data-id="super"/);assert.doesNotMatch(gastos,/data-id="nom"|Aportación al ahorro<\/span>/);
+ const ahorro=vistaPresupuesto(rr,'pendientes',null,cuentas,null,null,'ahorro','Ahorro del mes');
+ assert.match(ahorro,/Aportación al ahorro<\/span>/);assert.doesNotMatch(ahorro,/data-id="luz"|data-id="nom"/);
+ const traspaso=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'traspaso','Ingresos');
+ assert.match(traspaso,/Traspaso entre cuentas<\/span>/);
 });
