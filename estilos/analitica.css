@@ -1,0 +1,51 @@
+/* Analítica: los mismos colores y tarjetas que Inicio y Presupuesto. */
+.analitica-pantalla{min-width:0}
+.analitica-cabecera{background:#153a3c;color:#fff;border-radius:17px;padding:13px 10px 11px;margin:6px 0 11px}
+.analitica-cabecera h1{font-size:20px;letter-spacing:-.4px;margin:0 2px 11px}
+.analitica-periodo{display:flex;gap:6px;align-items:end}
+.analitica-periodo>label{flex:1;min-width:0;color:#d9ebe4;font-size:11px}
+.analitica-periodo>label:first-child{flex:.75}
+.analitica-selector select{min-width:0;min-height:44px;font-size:13px;padding:7px 8px}
+.analitica-periodo select{border:1px solid #ffffff3d;background:#ffffff13;color:#fff}
+.analitica-periodo option{color:var(--ink);background:#fff}
+.analitica-tabs{gap:5px;margin-bottom:12px}
+.analitica-tabs button{font-size:12px;line-height:1.2;padding:6px;min-width:0}
+.analitica-card{padding:12px;margin-bottom:10px}
+.analitica-cifras{display:grid;gap:7px;align-items:stretch}
+.analitica-cifras.dos{grid-template-columns:repeat(2,minmax(0,1fr))}
+.analitica-cifras.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+.analitica-cifras .account{padding:12px 10px;min-height:99px;gap:5px;min-width:0}
+.analitica-cifras .account .amount{white-space:normal;overflow-wrap:anywhere;font-size:clamp(19px,5vw,29px)}
+.analitica-cifras .account small{font-size:11px;color:var(--muted)}
+.analitica-metrica{text-align:center;min-width:0;display:grid;align-content:start;gap:5px;padding:9px 5px;border:1px solid #dfe7ea;border-radius:11px;background:#f8faf9}
+.analitica-metrica>span{font-size:11px;color:var(--muted);font-weight:600;line-height:1.2}
+.analitica-metrica>strong{font-variant-numeric:tabular-nums;font-size:clamp(14px,4vw,23px);line-height:1.14;letter-spacing:-.45px;overflow-wrap:anywhere}
+.analitica-metrica.objetivo{background:#edf3f7;border-color:#dbe7ee}
+.analitica-metrica.negative{background:#fceff0;border-color:#ebc4c6}
+.analitica-metrica.positive{background:#edf7f1;border-color:#b1d6c6}
+.analitica-pantalla .objetivo{color:#356784}
+.analitica-detalles{display:flex;gap:6px;margin-top:8px}
+.analitica-detalles .analitica-metrica{flex:1;background:transparent;border:0;padding:5px 2px}
+.analitica-detalles .analitica-metrica>strong{font-size:clamp(13px,3.8vw,19px)}
+.analitica-nota{margin:8px 0 0;font-size:11px}
+.analitica-pantalla .section{font-size:16px;margin:15px 0 8px}
+.analitica-tabla{margin-top:7px}
+.analitica-tabla .budget-table td:first-child{min-width:34px}
+.analitica-tabla .budget-table td{font-size:clamp(10px,2.7vw,14px);padding:8px 3px}
+.analitica-tipos{gap:5px}
+.analitica-tipos button{font-size:12px;min-height:42px}
+.analitica-estimacion{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;padding:11px 9px;margin-top:9px;border-radius:10px;background:#eff4f6}
+.analitica-estimacion>span{font-size:12px;font-weight:650}
+.analitica-estimacion>strong{font-size:18px;font-variant-numeric:tabular-nums;letter-spacing:-.4px}
+.analitica-estimacion small{grid-column:1/-1;color:var(--muted);font-size:11px}
+.analitica-filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.analitica-filtros label:last-child{grid-column:1/-1}
+.analitica-filtros label{font-size:11px}
+.analitica-categoria{padding:10px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.analitica-categoria:first-child{padding-top:2px}.analitica-categoria:last-child{padding-bottom:2px;border-bottom:0}
+.analitica-categoria-titulo{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:14px}
+.analitica-categoria-titulo>strong{min-width:0;overflow-wrap:anywhere}.analitica-categoria-titulo>b{white-space:nowrap;font-size:15px}
+.analitica-barra{height:7px;background:#edf1f2;border-radius:12px;margin:7px 0;overflow:hidden}
+.analitica-barra span{display:block;height:100%;border-radius:12px;background:#477b96}
+.analitica-categoria-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;font-size:10px;color:var(--muted)}
+@media(min-width:660px){.analitica-cabecera{padding:15px}.analitica-card{padding:17px}.analitica-tabs button{font-size:14px}.analitica-filtros{grid-template-columns:repeat(3,minmax(0,1fr))}.analitica-filtros label:last-child{grid-column:auto}.analitica-categoria-meta{font-size:12px}.analitica-metrica>span{font-size:13px}}

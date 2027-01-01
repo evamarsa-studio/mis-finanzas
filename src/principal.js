@@ -8,11 +8,11 @@ import {grupoVisual,filasPresupuesto,moverPartida,cambiosOrden,guardarOrden,opci
 import {claveCarpetaPresupuesto} from './modulos/presupuesto/carpetas.js';
 import {datosReal} from './modulos/presupuesto/real.js';
 import {vistaMovimientos} from './modulos/movimientos/vista.js';
-import {vistaAhorro} from './modulos/ahorro/vista.js';
+import {vistaAnalitica} from './modulos/analitica/vista.js';
 import {vistaConfiguracion} from './modulos/configuracion/vista.js';
 import * as forms from './componentes/formularios.js';
 const app=document.getElementById('app'),toast=document.getElementById('toast');
-const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',busquedaPresupuesto:'',categoriaPresupuesto:'todos',subgrupoPresupuesto:'todos',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null,ordenEdicion:null,carpetasCerradas:new Set(),carpetasAbiertasPresupuesto:new Set(),mostrarFueraVigencia:false};
+const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',busquedaPresupuesto:'',categoriaPresupuesto:'todos',subgrupoPresupuesto:'todos',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null,ordenEdicion:null,carpetasCerradas:new Set(),carpetasAbiertasPresupuesto:new Set(),mostrarFueraVigencia:false,analitica:{seccion:'ahorro',periodo:'anio',anio:null,mes:null,tipo:'gasto',grupo:'todos',subgrupo:'todos',partida:'todos',nivel:'subgrupos'}};
 let toastTimer;
 function notificar(mensaje){clearTimeout(toastTimer);toast.textContent=mensaje;toast.className='toast';toastTimer=setTimeout(()=>{toast.textContent='';toast.className='';},3500);}
 function mesesDisponibles(){
@@ -29,7 +29,7 @@ function renderLogin(error=''){
 function renderError(m){app.innerHTML='<article class="card login"><h2>No se pudo cargar</h2><p class="muted">'+esc(m)+'</p><button class="primary wide" data-action="recargar">Reintentar</button><button class="text wide" data-action="salir">Cerrar sesión</button></article>';}
 function nav(){
  const item=(id,label,ico)=>'<button data-action="nav" data-tab="'+id+'" class="'+(estado.pantalla===id?'active':'')+'" aria-label="'+label+'">'+icon(ico)+'<span>'+label+'</span></button>';
- return '<nav class="nav" aria-label="Navegación principal">'+item('inicio','Inicio','home')+item('presupuesto','Presupuesto','budget')+'<button class="create" data-action="nuevo" aria-label="Nuevo movimiento">＋</button>'+item('movimientos','Movimientos','movements')+item('ahorro','Ahorro','savings')+'</nav>';
+ return '<nav class="nav" aria-label="Navegación principal">'+item('inicio','Inicio','home')+item('presupuesto','Presupuesto','budget')+'<button class="create" data-action="nuevo" aria-label="Nuevo movimiento">＋</button>'+item('movimientos','Movimientos','movements')+item('analitica','Analítica','savings')+'</nav>';
 }
 function selectorMes(r){
  const meses=mesesDisponibles(),indice=meses.indexOf(estado.mes),actual=monthOf(today());
@@ -57,11 +57,11 @@ function render(reiniciarPresupuesto=false){
  if(!estado.datos.ejercicios.length){app.innerHTML='<article class="card login"><h2>Sin ejercicio configurado</h2><p>Necesitas un ejercicio antes de empezar.</p><button class="secondary wide" data-action="nuevo-ejercicio">Crear ejercicio</button><button class="text wide" data-action="salir">Cerrar sesión</button></article>';return;}
  const pantalla=estado.pantalla;
  if(pantalla==='presupuesto'&&!opcionesSubgrupos(r,estado.categoriaPresupuesto).some(([v])=>v===estado.subgrupoPresupuesto))estado.subgrupoPresupuesto='todos';
- const contenido=pantalla==='inicio'?vistaInicio(r,selectorMes(r)):pantalla==='presupuesto'?vistaPresupuesto(r,estado.filtroPresupuesto,estado.edicionReal,estado.datos.cuentas,estado.ultimoReal,estado.ordenEdicion,estado.busquedaPresupuesto,estado.categoriaPresupuesto,selectorMes(r),estado.subgrupoPresupuesto,estado.carpetasAbiertasPresupuesto):pantalla==='movimientos'?vistaMovimientos(estado.datos,r,estado.filtroMovimientos):pantalla==='ahorro'?vistaAhorro(estado.datos,estado.mes):vistaConfiguracion(estado.datos,r,estado.seccion,estado.ejercicioConfig,estado.mesConfig,estado.carpetasCerradas,estado.mostrarFueraVigencia);
- app.innerHTML='<header class="top"><div class="brand"><img class="brand-mark" src="./recursos/icono.svg?v=2" alt=""> Mis finanzas</div><button class="icon-btn" data-action="config" data-section="" aria-label="Configuración">'+icon('settings')+'</button></header>'+(['config','presupuesto','inicio'].includes(pantalla)?'':selectorMes(r))+(navigator.onLine?'':'<p class="offline">Sin conexión. No se pueden sincronizar nuevos movimientos.</p>')+'<section id="contenido">'+contenido+'</section>'+nav();
+ const contenido=pantalla==='inicio'?vistaInicio(r,selectorMes(r)):pantalla==='presupuesto'?vistaPresupuesto(r,estado.filtroPresupuesto,estado.edicionReal,estado.datos.cuentas,estado.ultimoReal,estado.ordenEdicion,estado.busquedaPresupuesto,estado.categoriaPresupuesto,selectorMes(r),estado.subgrupoPresupuesto,estado.carpetasAbiertasPresupuesto):pantalla==='movimientos'?vistaMovimientos(estado.datos,r,estado.filtroMovimientos):pantalla==='analitica'?vistaAnalitica(estado.datos,estado.analitica):vistaConfiguracion(estado.datos,r,estado.seccion,estado.ejercicioConfig,estado.mesConfig,estado.carpetasCerradas,estado.mostrarFueraVigencia);
+ app.innerHTML='<header class="top"><div class="brand"><img class="brand-mark" src="./recursos/icono.svg?v=2" alt=""> Mis finanzas</div><button class="icon-btn" data-action="config" data-section="" aria-label="Configuración">'+icon('settings')+'</button></header>'+(['config','presupuesto','inicio','analitica'].includes(pantalla)?'':selectorMes(r))+(navigator.onLine?'':'<p class="offline">Sin conexión. No se pueden sincronizar nuevos movimientos.</p>')+'<section id="contenido">'+contenido+'</section>'+nav();
  actualizarBotonCarpetas();
 }
-function ir(pantalla){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla=pantalla;if(pantalla==='presupuesto'){estado.filtroPresupuesto='todo';limpiarBusqueda();}render(pantalla==='presupuesto');window.scrollTo(0,0);}
+function ir(pantalla){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla=pantalla;if(pantalla==='analitica'&&estado.analitica.anio===null){estado.analitica.anio=Number(estado.mes.slice(0,4));estado.analitica.mes=Number(estado.mes.slice(5,7));}if(pantalla==='presupuesto'){estado.filtroPresupuesto='todo';limpiarBusqueda();}render(pantalla==='presupuesto');window.scrollTo(0,0);}
 function limpiarBusqueda(){estado.busquedaPresupuesto='';estado.categoriaPresupuesto='todos';estado.subgrupoPresupuesto='todos';}
 function refrescarPartidas(abrir=false){
  const destino=app.querySelector('#partidas-presupuesto');if(!destino||!estado.datos)return;
@@ -82,7 +82,20 @@ function exportar(){
  const blob=new Blob(['\ufeff'+lineas],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='movimientos-'+anio+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 app.addEventListener('input',e=>{if(e.target.id==='buscar-partida'){if(estado.ordenEdicion?.guardando){e.target.value=estado.busquedaPresupuesto;return;}estado.busquedaPresupuesto=e.target.value;refrescarPartidas(true);}});
-app.addEventListener('change',e=>{if(estado.ordenEdicion?.guardando){if(e.target.id==='selector-mes')e.target.value=estado.mes;return;}if(e.target.id==='selector-mes')mesNuevo(e.target.value);if(e.target.id==='mostrar-fuera-vigencia'){estado.mostrarFueraVigencia=e.target.checked;render();}if(e.target.id==='ejercicio-config'){estado.ejercicioConfig=Number(e.target.value);render();}if(e.target.id==='mes-config'){estado.mesConfig=Number(e.target.value);render();}if(e.target.id==='categoria-partida'){estado.categoriaPresupuesto=e.target.value;estado.subgrupoPresupuesto='todos';refrescarPartidas(true);}if(e.target.id==='subgrupo-partida-filtro'){estado.subgrupoPresupuesto=e.target.value;refrescarPartidas(true);}if(e.target.id==='filtro-movimientos'){estado.filtroMovimientos=e.target.value;render();}});
+app.addEventListener('change',e=>{if(estado.ordenEdicion?.guardando){if(e.target.id==='selector-mes')e.target.value=estado.mes;return;}if(e.target.id==='selector-mes')mesNuevo(e.target.value);
+ if(e.target.id.startsWith('analitica-')){
+  const clave=e.target.id.slice('analitica-'.length),f=estado.analitica;
+  if(['anio','periodo','mes','grupo','subgrupo','partida'].includes(clave)){
+   f[clave]=['anio','mes'].includes(clave)?Number(e.target.value):e.target.value;
+   if(clave==='anio'){f.grupo='todos';f.subgrupo='todos';f.partida='todos';}
+   if(clave==='grupo'){f.subgrupo='todos';f.partida='todos';}
+   if(clave==='subgrupo'){f.partida='todos';f.nivel=f.subgrupo==='todos'?'subgrupos':'partidas';}
+   if(clave==='partida'&&f.partida!=='todos')f.nivel='partidas';
+   render();
+   app.querySelector('#'+e.target.id)?.focus({preventScroll:true});
+  }
+ }
+ if(e.target.id==='mostrar-fuera-vigencia'){estado.mostrarFueraVigencia=e.target.checked;render();}if(e.target.id==='ejercicio-config'){estado.ejercicioConfig=Number(e.target.value);render();}if(e.target.id==='mes-config'){estado.mesConfig=Number(e.target.value);render();}if(e.target.id==='categoria-partida'){estado.categoriaPresupuesto=e.target.value;estado.subgrupoPresupuesto='todos';refrescarPartidas(true);}if(e.target.id==='subgrupo-partida-filtro'){estado.subgrupoPresupuesto=e.target.value;refrescarPartidas(true);}if(e.target.id==='filtro-movimientos'){estado.filtroMovimientos=e.target.value;render();}});
 app.addEventListener('toggle',e=>{if(e.target.matches?.('.carpeta-grupo'))actualizarBotonCarpetas();},true);
 app.addEventListener('click',async e=>{
  const resumen=e.target.closest('summary');
@@ -94,6 +107,10 @@ app.addEventListener('click',async e=>{
  const a=btn.dataset.action,id=btn.dataset.id,r=estado.datos?resumenMes(estado.datos,estado.mes):null;
  try{
   if(a==='nav')ir(btn.dataset.tab);
+  else if(['analitica-seccion','analitica-tipo','analitica-nivel'].includes(a)){
+   const clave=a.slice('analitica-'.length);
+   estado.analitica[clave]=btn.dataset.value;render();
+  }
   else if(a==='pendientes'){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla='presupuesto';estado.filtroPresupuesto='pendientes';limpiarBusqueda();render(true);window.scrollTo(0,0);}
   else if(a==='filtro-presupuesto'){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.filtroPresupuesto=btn.dataset.value;limpiarBusqueda();render(true);}
   else if(a==='mes-prev'||a==='mes-next'){const m=shiftMonth(estado.mes,a==='mes-prev'?-1:1);if(mesesDisponibles().includes(m))mesNuevo(m);}

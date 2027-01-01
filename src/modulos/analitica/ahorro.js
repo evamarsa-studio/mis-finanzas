@@ -1,0 +1,15 @@
+import {shortMonth,esc,today} from '../../utilidades/formato.js';
+import {chart} from '../../componentes/grafica.js';
+import {planAhorro,seleccionarPeriodo,totalesAhorro} from './calculos.js';
+import {dinero,tono,diferencia,metrica,tablaComparacion,notaDesviacion,colores} from './componentes.js';
+
+export function vistaAhorroAnalitico(datos,anio,periodo,mes){
+ const plan=planAhorro(datos,anio),filas=plan.filas,seleccion=seleccionarPeriodo(filas,periodo,mes),t=totalesAhorro(seleccion);
+ if(!filas.length)return '<p class="empty">No hay presupuesto para este ejercicio.</p>';
+ const labels=filas.map(r=>shortMonth(r.mes)),nom=plan.pasado?'Saldo al final de '+anio:'Proyección a diciembre '+anio;
+ const grafica=(series)=>chart(series,labels);
+ return '<div class="analitica-cifras dos"><article class="card account saving"><span class="eyebrow">Ahorro actual</span><strong class="amount '+tono(plan.actual)+'">'+dinero(plan.actual)+'</strong><small>Saldo real de hoy</small></article><article class="card account payments"><span class="eyebrow">'+esc(nom)+'</span><strong class="amount '+(plan.proyeccion<0?'negative':'objetivo')+'">'+dinero(plan.proyeccion)+'</strong><small>'+(plan.pasado?'Saldo registrado':'Según aportaciones previstas')+'</small></article></div>'
+ +'<h2 class="section">Ahorro '+(periodo==='mes'?'del mes':'del ejercicio')+'</h2><article class="card analitica-card"><div class="analitica-cifras tres">'+metrica('Objetivo neto',dinero(t.previsto),'objetivo')+metrica('Ahorro neto real',dinero(t.real),tono(t.real))+metrica('Desviación',diferencia(t.desviacion),tono(t.desviacion))+'</div><div class="analitica-detalles">'+metrica('Aportado',t.real===null?'—':dinero(t.aportado),'positive')+metrica('Retirado',t.real===null?'—':dinero(-t.retirado),t.retirado?'negative':'')+'</div>'+notaDesviacion(t.provisional,seleccion.some(r=>r.observable),periodo==='anio',t.comparable)+'</article>'
+ +'<h2 class="section">Plan de ahorro mensual</h2><article class="card analitica-card">'+grafica([{name:'Previsto',color:colores.previsto,values:filas.map(r=>r.previsto),dash:true},{name:'Real neto',color:colores.real,values:filas.map(r=>r.real)},{name:'Desviación',color:colores.desviacion,values:filas.map(r=>r.desviacion)}])+tablaComparacion(periodo==='mes'?seleccion:filas)+'</article>'
+ +'<h2 class="section">Evolución y proyección</h2><article class="card analitica-card">'+grafica([{name:'Plan de saldo',color:colores.plan,dash:true,values:filas.map(r=>r.saldoPlan)},{name:'Saldo real',color:colores.real,values:filas.map(r=>r.saldoReal)},{name:'Proyección',color:colores.proyeccion,dash:true,values:filas.map(r=>r.mes.slice(0,7)<today().slice(0,7)?null:r.proyeccion)}])+'<p class="muted small">La proyección añade al saldo real las aportaciones todavía previstas en el mes actual y en los siguientes; no da por ahorrado el sobrante de pagos. '+(plan.unicaFuente?'También descuenta las retiradas previstas hacia pagos.':'No deduce traspasos previstos a pagos cuya cuenta de origen no está identificada.')+'</p></article>';
+}

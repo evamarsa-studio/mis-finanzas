@@ -1,0 +1,9 @@
+# Analítica
+La pestaña es de consulta: no crea movimientos ni modifica los presupuestos.
+Su selector de ejercicio y periodo es independiente de Inicio y Presupuesto.
+
+- **Ahorro**: compara la aportación neta prevista (objetivo mensual, incluidas las pagas y los ajustes) y la variación neta real de las cuentas de ahorro. Los traspasos previstos a pagos se deducen como retiradas previstas solo si el ahorro es la única fuente no clasificada como pagos. La proyección suma al saldo real exclusivamente aportaciones pendientes del mes actual y los siguientes; no presupone que todo el dinero libre se transfiera. Los meses cerrados conservan su saldo real. Los años futuros enlazan los objetivos aún pendientes de los ejercicios configurados.
+- **Presupuesto**: ingresos y gastos externos por separado, con previsto, real, desviación y estimado al cierre (real más pendiente en meses observados abiertos, previsto en futuros). Una desviación negativa siempre es desfavorable. El total anual previsto incluye los 12 meses vigentes; la desviación real compara exclusivamente los meses observados y se muestra el previsto comparable. Meses abiertos son provisionales.
+- **Gastos por categoría**: usa las mismas partidas y agrupaciones visuales de Presupuesto. El nivel subgrupos agrega los nombres coincidentes de distintos grupos (por ejemplo Vehículo). Los gastos sin subgrupo se agrupan por su grupo. Los porcentajes se calculan sobre el gasto real filtrado, la media por mes sobre meses observados y la cuenta de movimientos sobre gastos registrados. Los filtros se mantienen al pasar de mensual a anual dentro del ejercicio.
+- Los dos análisis de consumo excluyen todos los traspasos internos, no duplican una retirada de ahorro como ingreso ni una aportación como gasto.
+- Las fechas de vigencia no ocultan un real histórico ni un presupuesto histórico conservado.
