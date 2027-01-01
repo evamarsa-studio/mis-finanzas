@@ -83,6 +83,9 @@ test('un ejercicio futuro enlaza los importes pendientes del año actual sin cre
  x.vista_resumen_mensual.push(...d.vista_resumen_mensual.map(f=>({...f,mes:f.mes.replace('2027','2028'),ahorro_neto_real:0,ingresos_reales:0,gastos_reales:0})));
  const a=planAhorro(x,2028,ahora);
  assert.equal(a.actual,1600000);assert.equal(a.filas[0].saldoPlan,1990000);assert.equal(a.filas[0].real,null);assert.equal(a.proyeccion,2320000);
+ const html=vistaAnalitica(x,{anio:2028,periodo:'anio',seccion:'ahorro'});
+ assert.match(html,/Proyección a diciembre 2028/);
+ assert.doesNotMatch(html,/Proyección a diciembre 2027/);
 });
 test('desviación definitiva: solo se suma la diferencia de meses cerrados, no la parte sin gastar del mes abierto',()=>{
  const x=structuredClone(d);

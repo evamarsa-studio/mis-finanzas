@@ -84,3 +84,8 @@
    necesitan una; los importes comienzan a la misma altura. */
 .analitica-cifras.tres>.analitica-metrica>span{min-height:2.4em;display:grid;place-items:center;text-align:center}
 @media(max-width:350px){.analitica-cifras.tres>.analitica-metrica>span{font-size:10px}}
+
+/* Las dos tarjetas de saldo de ahorro mantienen el título y el importe
+   en la misma posición aunque la proyección necesite dos líneas. */
+.analitica-cifras.dos>.account{justify-content:flex-start}
+.analitica-cifras.dos>.account>.eyebrow{line-height:1.2;min-height:2.4em;display:flex;align-items:center}
