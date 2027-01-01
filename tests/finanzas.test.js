@@ -359,3 +359,36 @@ test('catálogo: grupos y subtipos personalizados son visibles y no afectan al i
  assert.match(html,/Personal/);assert.match(html,/Comida/);assert.match(html,/Alimentación/);
  assert.equal(r.saldoPagos,resumenMes(datos,mes,mes).saldoPagos);
 });
+test('partidas: una sola sección con carpetas, subgrupos y nombres reales, y opciones contextuales',()=>{
+ const d=structuredClone(datos);
+ d.grupos_partidas=[{tipo:'ingreso',nombre:'Ingresos'},{tipo:'gasto',nombre:'Maternidad',nombre_visible:'Familia'},{tipo:'gasto',nombre:'Deuda'}];
+ d.subtipos_partidas=[{id:'s1',tipo:'gasto',grupo:'Maternidad',nombre:'Equipamiento',activa:true},{id:'s2',tipo:'gasto',grupo:'Maternidad',nombre:'Guardería',activa:true}];
+ d.partidas=[{id:'n',nombre:'Nómina',tipo:'ingreso',grupo:'Ingresos',activa:true},{id:'c',nombre:'Cuna',tipo:'gasto',grupo:'Maternidad',id_subtipo:'s1',activa:true},{id:'s',nombre:'Seguro médico',tipo:'gasto',grupo:'Maternidad',activa:true},{id:'v',nombre:'Visa',tipo:'gasto',grupo:'Deuda',activa:false}];
+ const r=resumenMes(d,mes,mes);
+ const menu=vistaConfiguracion(d,r,'',2030,1);
+ assert.match(menu,/data-section="partidas"/);assert.doesNotMatch(menu,/data-section="catalogo"/);
+ const html=vistaConfiguracion(d,r,'partidas',2030,1);
+ assert.ok(html.indexOf('Ingresos')<html.indexOf('Nómina'));
+ assert.ok(html.indexOf('Familia')<html.indexOf('Seguro médico'));
+ assert.ok(html.indexOf('Equipamiento')<html.indexOf('Cuna'));
+ assert.ok(html.indexOf('Deuda')<html.indexOf('Visa'));
+ assert.equal((html.match(/data-action="editar-partida" data-id="c"/g)||[]).length,1);
+ assert.match(html,/data-action="editar-grupo" data-tipo="gasto" data-grupo="Maternidad"/);
+ assert.match(html,/data-action="editar-partida" data-tipo="gasto" data-grupo="Maternidad" data-subtipo="s1"/);
+ assert.match(html,/Inactiva/);
+ const cerrado=vistaConfiguracion(d,r,'partidas',2030,1,new Set(['sub:s1']));
+ assert.match(cerrado,/data-carpeta="sub:s1" >/);assert.doesNotMatch(cerrado,/data-carpeta="sub:s1" open/);
+});
+test('renombrar el grupo conserva la clave, el cálculo y la búsqueda por el nuevo título',()=>{
+ const d=structuredClone(datos);
+ d.partidas=[{id:'c',nombre:'Cuna',tipo:'gasto',grupo:'Maternidad',activa:true}];
+ d.grupos_partidas=[{tipo:'gasto',nombre:'Maternidad',nombre_visible:'Familia'}];
+ d.vista_control_mensual[0]={...d.vista_control_mensual[0],tipo:'gasto',grupo:'Maternidad',partida:'Cuna',id_partida:'c',activa_maestro:true,activa_ejercicio:true};
+ const r=resumenMes(d,mes,mes);
+ assert.equal(r.partidas[0].grupo,'Maternidad');
+ assert.equal(r.partidas[0].nombre_grupo,'Familia');
+ assert.equal(r.partidas[0].previsto,12000);
+ assert.equal(r.saldoPagos,resumenMes(datos,mes,mes).saldoPagos);
+ const html=vistaPresupuesto(r,'todo',null,[],null,null,'familia');
+ assert.match(html,/group-title">Familia</);assert.match(html,/Cuna/);
+});

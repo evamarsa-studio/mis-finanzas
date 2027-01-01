@@ -1,6 +1,7 @@
 import {esc,cent,euro,today,monthOf,shiftMonth,monthName} from '../utilidades/formato.js';
 import {insert,update,remove,api,rpc} from '../servicios/api.js';
 import {importeSugerido,resumenMes} from '../utilidades/finanzas.js';
+import {nombreGrupo} from '../utilidades/clasificacion.js';
 const dlg=()=>document.getElementById('dialog');
 const opt=(v,n,sel)=>'<option value="'+esc(v)+'" '+(String(v)===String(sel)?'selected':'')+'>'+esc(n)+'</option>';
 const entrada=(nombre,label,valor='',extra='')=>'<label>'+label+'<input name="'+nombre+'" value="'+esc(valor)+'" '+extra+'></label>';
@@ -110,14 +111,22 @@ export function cuenta(id){
  if(c&&(c.fecha_apertura!==payload.fecha_apertura||Number(c.saldo_inicial)!==payload.saldo_inicial)&&!confirm('Este cambio modifica todos los saldos históricos de la cuenta. ¿Continuar?'))throw new Error('Cambio de saldo inicial cancelado.');
  if(c)await update('cuentas',id,payload);else await insert('cuentas',payload);return 'Cuenta guardada';});
 }
-export function grupoPartida(tipo){
- const {datos}=contexto.estado;
+export function grupoPartida(tipo,codigo){
+ const {datos}=contexto.estado,grupos=datos.grupos_partidas||[];
  if(!['ingreso','gasto'].includes(tipo))throw new Error('Tipo contable no válido.');
- formulario('Nuevo grupo de '+(tipo==='ingreso'?'ingresos':'gastos'),entrada('nombre','Nombre del grupo','','maxlength="80" required'),
+ const existente=codigo?grupos.find(g=>g.tipo===tipo&&g.nombre===codigo):null;
+ if(codigo&&!existente)throw new Error('El grupo no existe.');
+ formulario(existente?'Editar grupo':'Nuevo grupo de '+(tipo==='ingreso'?'ingresos':'gastos'),entrada('nombre','Nombre del grupo',nombreGrupo(existente),'maxlength="80" required'),
  async fd=>{const nombre=String(fd.get('nombre')||'').trim();
   if(!nombre)throw new Error('Escribe un nombre.');
-  if(datos.grupos_partidas.some(g=>g.tipo===tipo&&g.nombre.toLocaleLowerCase('es')===nombre.toLocaleLowerCase('es')))throw new Error('Ese grupo ya existe.');
-  const guardado=await insert('grupos_partidas',{tipo,nombre});
+  if(grupos.some(g=>g.tipo===tipo&&g.nombre!==codigo&&nombreGrupo(g).toLocaleLowerCase('es')===nombre.toLocaleLowerCase('es')))throw new Error('Ese grupo ya existe.');
+  // El código original es la clave de las partidas. Cambiar solo el título conserva todas las relaciones.
+  if(existente){
+   await rpc('renombrar_grupo_partida',{p_tipo:tipo,p_grupo:codigo,p_nombre:nombre});
+   return 'Grupo actualizado';
+  }
+  const clave=grupos.some(g=>g.tipo===tipo&&g.nombre===nombre)?'grupo-'+crypto.randomUUID():nombre;
+  const guardado=await insert('grupos_partidas',{tipo,nombre:clave,nombre_visible:clave===nombre?null:nombre});
   if(!guardado?.length)throw new Error('No se guardó el grupo.');
   return 'Grupo creado';
  });
@@ -126,27 +135,27 @@ export function subtipoPartida(id,tipo,grupo){
  const {datos}=contexto.estado,s=datos.subtipos_partidas.find(x=>x.id===id);
  tipo=s?.tipo||tipo;grupo=s?.grupo||grupo;
  if(!datos.grupos_partidas.some(g=>g.tipo===tipo&&g.nombre===grupo))throw new Error('El grupo no existe.');
- formulario(s?'Editar subtipo':'Nuevo subtipo', '<p class="muted">'+esc(grupo)+' · '+(tipo==='gasto'?'Gastos':'Ingresos')+'</p>'+entrada('nombre','Nombre del subtipo',s?.nombre||'','maxlength="80" required')+check('activa','Activo',s?.activa??true),
+ formulario(s?'Editar subgrupo':'Nuevo subgrupo', '<p class="muted">'+esc(nombreGrupo(datos.grupos_partidas.find(g=>g.tipo===tipo&&g.nombre===grupo)))+' · '+(tipo==='gasto'?'Gastos':'Ingresos')+'</p>'+entrada('nombre','Nombre del subgrupo',s?.nombre||'','maxlength="80" required')+check('activa','Activo',s?.activa??true),
  async fd=>{const nombre=String(fd.get('nombre')||'').trim();
   if(!nombre)throw new Error('Escribe un nombre.');
-  if(datos.subtipos_partidas.some(x=>x.id!==id&&x.tipo===tipo&&x.grupo===grupo&&x.nombre.toLocaleLowerCase('es')===nombre.toLocaleLowerCase('es')))throw new Error('Ese subtipo ya existe.');
+  if(datos.subtipos_partidas.some(x=>x.id!==id&&x.tipo===tipo&&x.grupo===grupo&&x.nombre.toLocaleLowerCase('es')===nombre.toLocaleLowerCase('es')))throw new Error('Ese subgrupo ya existe.');
   const payload={tipo,grupo,nombre,activa:fd.has('activa')};
   const guardado=s?await update('subtipos_partidas',s.id,payload):await insert('subtipos_partidas',payload);
-  if(!guardado?.length)throw new Error('No se guardó el subtipo.');
-  return 'Subtipo guardado';
+  if(!guardado?.length)throw new Error('No se guardó el subgrupo.');
+  return 'Subgrupo guardado';
  });
 }
-export function partida(id){
+export function partida(id,tipoElegido,grupoElegido,subgrupoElegido){
  const {datos}=contexto.estado,p=datos.partidas.find(x=>x.id===id),grupos=datos.grupos_partidas||[],subtipos=datos.subtipos_partidas||[],orden=Math.max(0,...datos.partidas.map(x=>x.orden))+10;
- if(!grupos.length)throw new Error('Crea primero un grupo en Configuración → Grupos y subtipos.');
- const tipoInicial=p?.tipo||'gasto';
+ if(!grupos.length)throw new Error('Crea primero un grupo en Configuración → Partidas.');
+ const tipoInicial=p?.tipo||tipoElegido||'gasto';
  formulario(p?'Editar partida':'Nueva partida',entrada('nombre','Nombre',p?.nombre||'','maxlength="100" required')+
  seleccion('tipo','Tipo contable',[['gasto','Gasto'],['ingreso','Ingreso']],tipoInicial)+
  '<div id="grupo-partida"></div><div id="subtipo-partida"></div>'+
- check('es_recibo_fijo','Recibo o ingreso único por mes',p?.es_recibo_fijo??false)+entrada('orden','Orden de presentación',p?.orden??orden,'type="number" step="1" required')+check('activa','Partida activa en el maestro',p?.activa??true)+'<p class="muted">Crea nuevos grupos y subtipos en Configuración → Grupos y subtipos. La activación y los importes por año se configuran en Presupuesto base.</p>',
+ check('es_recibo_fijo','Recibo o ingreso único por mes',p?.es_recibo_fijo??false)+entrada('orden','Orden de presentación',p?.orden??orden,'type="number" step="1" required')+check('activa','Partida activa en el maestro',p?.activa??true)+'<p class="muted">Los importes por año se configuran en Presupuesto base.</p>',
  async fd=>{const tipo=String(fd.get('tipo')),grupo=String(fd.get('grupo')||''),id_subtipo=String(fd.get('id_subtipo')||'')||null,nombre=String(fd.get('nombre')||'').trim();
   if(!nombre||!grupos.some(g=>g.tipo===tipo&&g.nombre===grupo))throw new Error('Introduce un nombre y un grupo válido.');
-  if(id_subtipo&&!subtipos.some(s=>s.id===id_subtipo&&s.tipo===tipo&&s.grupo===grupo&&(s.activa||s.id===p?.id_subtipo)))throw new Error('Selecciona un subtipo de ese grupo.');
+  if(id_subtipo&&!subtipos.some(s=>s.id===id_subtipo&&s.tipo===tipo&&s.grupo===grupo&&(s.activa||s.id===p?.id_subtipo)))throw new Error('Selecciona un subgrupo de ese grupo.');
   const payload={nombre,tipo,grupo,id_subtipo,es_recibo_fijo:fd.has('es_recibo_fijo'),orden:Number(fd.get('orden')),activa:fd.has('activa')};
   const guardado=p?await update('partidas',id,payload):await insert('partidas',payload);
   if(!guardado?.length)throw new Error('No se guardó la partida.');
@@ -156,15 +165,15 @@ export function partida(id){
   function dibujarSubtipo(elegido=''){
    const tipo=form.elements.tipo.value,grupo=form.elements.grupo?.value;
    const lista=subtipos.filter(s=>s.tipo===tipo&&s.grupo===grupo&&(s.activa||s.id===p?.id_subtipo)).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
-   campoSubtipo.innerHTML=seleccion('id_subtipo','Subtipo (opcional)',[['','Sin subtipo'],...lista.map(s=>[s.id,s.nombre+(s.activa?'':' (inactivo)')])],elegido);
+   campoSubtipo.innerHTML=seleccion('id_subtipo','Subgrupo (opcional)',[['','Sin subgrupo'],...lista.map(s=>[s.id,s.nombre+(s.activa?'':' (inactivo)')])],elegido);
   }
   function dibujarGrupo(elegido='',subtipo=''){
-   const tipo=form.elements.tipo.value,lista=grupos.filter(g=>g.tipo===tipo).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
-   campoGrupo.innerHTML=seleccion('grupo','Grupo',lista.length?lista.map(g=>[g.nombre,g.nombre]):[['','Crea primero un grupo']],elegido);
+   const tipo=form.elements.tipo.value,lista=grupos.filter(g=>g.tipo===tipo).sort((a,b)=>nombreGrupo(a).localeCompare(nombreGrupo(b),'es'));
+   campoGrupo.innerHTML=seleccion('grupo','Grupo',lista.length?lista.map(g=>[g.nombre,nombreGrupo(g)]):[['','Crea primero un grupo']],elegido);
    form.elements.grupo.addEventListener('change',()=>dibujarSubtipo());
    dibujarSubtipo(subtipo);
   }
-  form.elements.tipo.addEventListener('change',()=>dibujarGrupo());dibujarGrupo(p?.grupo||'',p?.id_subtipo||'');
+  form.elements.tipo.addEventListener('change',()=>dibujarGrupo());dibujarGrupo(p?.grupo||grupoElegido||'',p?.id_subtipo||subgrupoElegido||'');
  }});
 }
 export function ejercicio(anio){

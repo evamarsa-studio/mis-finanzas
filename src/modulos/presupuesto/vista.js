@@ -1,7 +1,7 @@
 import {euro,esc,signed,monthOf,today} from '../../utilidades/formato.js';
 import {editorReal,editorLapiz} from './real.js';
 import {icon} from '../../componentes/iconos.js';
-import {grupoVisual,ordenGrupo,ordenGrupoRapido,filasPresupuesto,mostrarAhorro,mostrarTraspaso} from './orden.js';
+import {grupoVisual,etiquetaGrupoVisual,ordenGrupo,ordenGrupoRapido,filasPresupuesto,mostrarAhorro,mostrarTraspaso} from './orden.js';
 import {filaTraspasos,tarjetaAhorro} from './traspasos.js';
 export {grupoVisual} from './orden.js';
 const importeResumen=(v,gasto=false)=>{const n=Number(v)||0;return gasto&&n!==0?-n:n;};
@@ -33,7 +33,7 @@ export function vistaPresupuesto(r,filtro,edicion=null,cuentas=[],ultimoReal=nul
  const tabs='<div class="subtabs">'+filtros.map(([id,n])=>'<button class="'+(filtro===id?'active':'')+'" data-action="filtro-presupuesto" data-value="'+id+'">'+n+'</button>').join('')+'</div>';
  const gruposBase=['Ingresos','Deuda','Gastos fijos','Disfrute','Gastos extraordinarios','Ahorro del mes'];
  const gruposExtra=[...new Set(r.partidas.map(grupoVisual))].filter(g=>g&&!gruposBase.includes(g));
- const categorias=[['todos','Todos los grupos'],['gastos','Todos los gastos'],...gruposBase.concat(gruposExtra).map(g=>[g,g])];
+ const categorias=[['todos','Todos los grupos'],['gastos','Todos los gastos'],...gruposBase.concat(gruposExtra).map(g=>[g,etiquetaGrupoVisual(g,r.partidas)])];
  const buscar='<div class="presupuesto-busqueda"><input type="search" id="buscar-partida" aria-label="Buscar partida" placeholder="Buscar partida…" value="'+esc(busqueda)+'"><select id="categoria-partida" aria-label="Filtrar por grupo">'+categorias.map(([v,n])=>'<option value="'+esc(v)+'" '+(categoria===v?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>';
  return '<div class="presupuesto-pantalla"><section class="presupuesto-cabecera" aria-label="Cuadro de mando del mes">'+selectorMes+'<div class="grid presupuesto-resumen-grid">'+tarjetaResumen('Ingresos',totales.ingresos,r.ingresosPresupuesto??r.ingresosPrevistos,r.entradasRegistradas??r.ingresosReales,r.ingresosPendientes)+tarjetaResumen('Gastos',totales.gastos,r.gastosPrevistos,r.gastosReales,r.gastosPendientes,true)+tarjetaResultado(r,totales)+'</div></section><h2 class="section presupuesto-titulo">Presupuesto del mes</h2>'+tabs+buscar+'<div class="budget-legend"><span>'+icon('coins')+' Registrar pago o cobro</span><span>'+icon('pencil')+' Editar partida</span></div><div id="partidas-presupuesto">'+vistaPartidasPresupuesto(r,filtro,edicion,cuentas,ultimoReal,ordenEdicion,busqueda,categoria)+'</div><button class="secondary wide" data-action="config" data-section="mensual">Configurar presupuesto</button><button class="secondary wide" data-action="'+(r.cerrado?'reabrir':'cerrar')+'">'+(r.cerrado?'Reabrir mes':'Revisar y cerrar mes')+'</button></div>';
 }
@@ -48,7 +48,7 @@ export function vistaPartidasPresupuesto(r,filtro,edicion=null,cuentas=[],ultimo
  const guardando=Boolean(ordenEdicion?.guardando);
  const visibles=ordenando?ordenEdicion.ids.map(id=>grupo.find(p=>p.id_partida===id)).filter(Boolean):grupo;
  const controles=ordenando?'<div class="orden-controles"><button class="text" data-action="cancelar-orden" '+(guardando?'disabled':'')+'>Cancelar</button><button class="secondary" data-action="guardar-orden" '+(guardando?'disabled':'')+'>'+(guardando?'Guardando…':'Guardar')+'</button></div>':grupo.length>1&&!ordenEdicion?'<button class="text ordenar-grupo" data-action="ordenar-grupo" data-grupo="'+esc(g)+'">Ordenar</button>':'';
- return '<article class="card compact"><div class="budget-group-header"><h3 class="group-title">'+esc(g)+'</h3>'+controles+'</div>'+(ordenando?'<div class="muted small orden-ayuda">Sube o baja las partidas y guarda el orden.</div>':'')+visibles.map((p,i)=>{
+ return '<article class="card compact"><div class="budget-group-header"><h3 class="group-title">'+esc(etiquetaGrupoVisual(g,r.partidas))+'</h3>'+controles+'</div>'+(ordenando?'<div class="muted small orden-ayuda">Sube o baja las partidas y guarda el orden.</div>':'')+visibles.map((p,i)=>{
  const realBloqueado=r.cerrado||r.mes>monthOf(today())?'disabled':'';
  const activo=Boolean(edicion&&edicion.idPartida===p.id_partida);
  const estado=p.cantidad?(p.es_recibo_fijo||p.restante===0?(p.tipo==='ingreso'?'Cobrado':'Pagado'):'Parcial'):null;

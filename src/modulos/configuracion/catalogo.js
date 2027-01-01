@@ -1,12 +1,33 @@
 import {esc} from '../../utilidades/formato.js';
-export function vistaCatalogo(datos){
- const grupos=datos.grupos_partidas||[],subtipos=datos.subtipos_partidas||[];
- return [['ingreso','Ingresos'],['gasto','Gastos']].map(([tipo,titulo])=>{
-  const filas=grupos.filter(g=>g.tipo===tipo).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
-  return '<h3 class="section presupuesto-tipo">'+titulo+'</h3>'+filas.map(g=>{
-   const lista=subtipos.filter(s=>s.tipo===g.tipo&&s.grupo===g.nombre).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
-   const total=datos.partidas.filter(p=>p.tipo===g.tipo&&p.grupo===g.nombre).length;
-   return '<article class="card compact"><div class="row"><div><strong>'+esc(g.nombre)+'</strong><div class="muted small">'+total+' partidas</div></div><button class="text" data-action="nuevo-subtipo" data-tipo="'+g.tipo+'" data-grupo="'+esc(g.nombre)+'">＋ Subtipo</button></div>'+lista.map(s=>'<div class="tx-line"><div><div class="tx-title">'+esc(s.nombre)+'</div><small>'+(s.activa?'Activo':'Inactivo')+'</small></div><button class="text" data-action="editar-subtipo" data-id="'+esc(s.id)+'">Editar</button></div>').join('')+(lista.length?'':'<p class="muted small">Sin subtipos</p>')+'</article>';
-  }).join('')+(filas.length?'':'<p class="muted small">Sin grupos</p>')+'<button class="secondary wide" data-action="nuevo-grupo" data-tipo="'+tipo+'">＋ Nuevo grupo de '+titulo.toLowerCase()+'</button>';
- }).join('');
+import {nombreGrupo,claveGrupo} from '../../utilidades/clasificacion.js';
+import {icon} from '../../componentes/iconos.js';
+
+// Una única jerarquía: tipo contable → grupo → subgrupo opcional → partida.
+export function vistaCatalogo(datos,cerradas=new Set()){
+ const grupos=datos.grupos_partidas||[],subtipos=datos.subtipos_partidas||[],partidas=datos.partidas||[];
+ const orden=(a,b)=>Number(a.orden??0)-Number(b.orden??0)||a.nombre.localeCompare(b.nombre,'es');
+ const boton=(accion,atributos,label,ico='pencil')=>'<button type="button" class="arbol-icono" data-action="'+accion+'" '+atributos+' aria-label="'+esc(label)+'" title="'+esc(label)+'">'+icon(ico)+'</button>';
+ const crear=(accion,atributos,label,accessible=label)=>'<button type="button" class="arbol-crear" data-action="'+accion+'" '+atributos+' aria-label="'+esc(accessible)+'">'+icon('plus')+esc(label)+'</button>';
+ const attrs=(tipo,grupo,subtipo='')=>'data-tipo="'+esc(tipo)+'" data-grupo="'+esc(grupo)+'"'+(subtipo?' data-subtipo="'+esc(subtipo)+'"':'');
+ const hoja=p=>'<div class="arbol-hoja'+(p.activa===false?' arbol-inactivo':'')+'">'+icon('file')+'<span class="arbol-nombre">'+esc(p.nombre)+(p.activa===false?'<small class="arbol-estado">Inactiva</small>':'')+'</span>'+boton('editar-partida','data-id="'+esc(p.id)+'"','Editar '+p.nombre)+'</div>';
+ const carpeta=(clave,titulo,contenido,edicion,nivel,inactiva=false)=>'<div class="arbol-nodo arbol-'+nivel+(inactiva?' arbol-inactivo':'')+'"><details data-carpeta="'+esc(clave)+'" '+(cerradas.has(clave)?'':'open')+'><summary>'+icon('chevron')+icon('folder')+'<span class="arbol-nombre">'+esc(titulo)+(inactiva?'<small class="arbol-estado">Inactivo</small>':'')+'</span></summary><div class="arbol-hijos">'+contenido+'</div></details><div class="arbol-edicion">'+edicion+'</div></div>';
+ return '<div class="arbol-partidas">'+[['ingreso','Ingresos'],['gasto','Gastos']].map(([tipo,titulo])=>{
+  const filas=grupos.filter(g=>g.tipo===tipo).sort((a,b)=>{
+    const ordenBase=g=>({'Ingresos':0,'Ingresos para ahorro':1,'Deuda':0,'Fijos':1,'Disfrute':2,'Variables':3,'Extraordinarios':4})[g.nombre]??5;
+    return ordenBase(a)-ordenBase(b)||nombreGrupo(a).localeCompare(nombreGrupo(b),'es');
+  });
+  const cuerpo=filas.map(g=>{
+   const lista=subtipos.filter(s=>s.tipo===tipo&&s.grupo===g.nombre).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'));
+   const miembros=partidas.filter(p=>p.tipo===tipo&&p.grupo===g.nombre).sort(orden);
+   const conocidos=new Set(lista.map(s=>s.id));
+   const sueltas=miembros.filter(p=>!conocidos.has(p.id_subtipo)).map(hoja).join('');
+   const subcarpetas=lista.map(s=>carpeta('sub:'+s.id,s.nombre,
+    miembros.filter(p=>p.id_subtipo===s.id).map(hoja).join('')+(s.activa===false?'':crear('editar-partida',attrs(tipo,g.nombre,s.id),'Partida','Nueva partida en '+s.nombre)),
+    boton('editar-subtipo','data-id="'+esc(s.id)+'"','Editar subgrupo '+s.nombre),'subgrupo',s.activa===false)).join('');
+   const acciones='<div class="arbol-acciones">'+crear('editar-partida',attrs(tipo,g.nombre),'Partida','Nueva partida en '+nombreGrupo(g))+crear('nuevo-subtipo',attrs(tipo,g.nombre),'Subgrupo','Nuevo subgrupo en '+nombreGrupo(g))+'</div>';
+   return carpeta('grupo:'+claveGrupo(tipo,g.nombre),nombreGrupo(g),sueltas+subcarpetas+acciones,
+    boton('editar-grupo',attrs(tipo,g.nombre),'Editar grupo '+nombreGrupo(g)),'grupo');
+  }).join('');
+  return '<section class="arbol-raiz" aria-label="'+titulo+'"><div class="arbol-raiz-titulo">'+icon('folder')+'<h3>'+titulo+'</h3>'+crear('nuevo-grupo','data-tipo="'+tipo+'"','Grupo','Nuevo grupo de '+titulo.toLowerCase())+'</div><div class="arbol-ramas">'+(cuerpo||'<p class="muted small arbol-vacio">Sin grupos</p>')+'</div></section>';
+ }).join('')+'</div>';
 }

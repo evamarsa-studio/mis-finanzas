@@ -11,7 +11,7 @@ import {vistaAhorro} from './modulos/ahorro/vista.js';
 import {vistaConfiguracion} from './modulos/configuracion/vista.js';
 import * as forms from './componentes/formularios.js';
 const app=document.getElementById('app'),toast=document.getElementById('toast');
-const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',busquedaPresupuesto:'',categoriaPresupuesto:'todos',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null,ordenEdicion:null};
+const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',busquedaPresupuesto:'',categoriaPresupuesto:'todos',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null,ordenEdicion:null,carpetasCerradas:new Set()};
 let toastTimer;
 function notificar(mensaje){clearTimeout(toastTimer);toast.textContent=mensaje;toast.className='toast';toastTimer=setTimeout(()=>{toast.textContent='';toast.className='';},3500);}
 function mesesDisponibles(){
@@ -37,10 +37,11 @@ function selectorMes(r){
 function render(){
  if(!getSession())return renderLogin();
  if(!estado.datos)return;
+ for(const d of app.querySelectorAll('details[data-carpeta]')){if(d.open)estado.carpetasCerradas.delete(d.dataset.carpeta);else estado.carpetasCerradas.add(d.dataset.carpeta);}
  const r=resumenMes(estado.datos,estado.mes);
  if(!estado.datos.ejercicios.length){app.innerHTML='<article class="card login"><h2>Sin ejercicio configurado</h2><p>Necesitas un ejercicio antes de empezar.</p><button class="secondary wide" data-action="nuevo-ejercicio">Crear ejercicio</button><button class="text wide" data-action="salir">Cerrar sesión</button></article>';return;}
  const pantalla=estado.pantalla;
- const contenido=pantalla==='inicio'?vistaInicio(r,selectorMes(r)):pantalla==='presupuesto'?vistaPresupuesto(r,estado.filtroPresupuesto,estado.edicionReal,estado.datos.cuentas,estado.ultimoReal,estado.ordenEdicion,estado.busquedaPresupuesto,estado.categoriaPresupuesto,selectorMes(r)):pantalla==='movimientos'?vistaMovimientos(estado.datos,r,estado.filtroMovimientos):pantalla==='ahorro'?vistaAhorro(estado.datos,estado.mes):vistaConfiguracion(estado.datos,r,estado.seccion,estado.ejercicioConfig,estado.mesConfig);
+ const contenido=pantalla==='inicio'?vistaInicio(r,selectorMes(r)):pantalla==='presupuesto'?vistaPresupuesto(r,estado.filtroPresupuesto,estado.edicionReal,estado.datos.cuentas,estado.ultimoReal,estado.ordenEdicion,estado.busquedaPresupuesto,estado.categoriaPresupuesto,selectorMes(r)):pantalla==='movimientos'?vistaMovimientos(estado.datos,r,estado.filtroMovimientos):pantalla==='ahorro'?vistaAhorro(estado.datos,estado.mes):vistaConfiguracion(estado.datos,r,estado.seccion,estado.ejercicioConfig,estado.mesConfig,estado.carpetasCerradas);
  app.innerHTML='<header class="top"><div class="brand"><img class="brand-mark" src="./recursos/icono.svg?v=2" alt=""> Mis finanzas</div><button class="icon-btn" data-action="config" data-section="" aria-label="Configuración">'+icon('settings')+'</button></header>'+(['config','presupuesto','inicio'].includes(pantalla)?'':selectorMes(r))+(navigator.onLine?'':'<p class="offline">Sin conexión. No se pueden sincronizar nuevos movimientos.</p>')+'<section id="contenido">'+contenido+'</section>'+nav();
 }
 function ir(pantalla){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla=pantalla;if(pantalla==='presupuesto'){estado.filtroPresupuesto='todo';limpiarBusqueda();}render();window.scrollTo(0,0);}
@@ -134,8 +135,9 @@ app.addEventListener('click',async e=>{
   else if(a==='editar-prevision-traspaso')forms.previsionTraspaso(btn.dataset.month,btn.dataset.direccion);
   else if(a==='editar-objetivo-ahorro')forms.objetivoAhorro(btn.dataset.year);
   else if(a==='editar-cuenta')forms.cuenta(id);
-  else if(a==='editar-partida')forms.partida(id);
+  else if(a==='editar-partida')forms.partida(id,btn.dataset.tipo,btn.dataset.grupo,btn.dataset.subtipo);
   else if(a==='nuevo-grupo')forms.grupoPartida(btn.dataset.tipo);
+  else if(a==='editar-grupo')forms.grupoPartida(btn.dataset.tipo,btn.dataset.grupo);
   else if(a==='nuevo-subtipo')forms.subtipoPartida(null,btn.dataset.tipo,btn.dataset.grupo);
   else if(a==='editar-subtipo')forms.subtipoPartida(id);
   else if(a==='editar-ejercicio')forms.ejercicio(btn.dataset.year);

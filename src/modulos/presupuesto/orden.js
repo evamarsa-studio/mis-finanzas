@@ -7,6 +7,13 @@ export function grupoVisual(p){
  if(p.grupo==='Extraordinarios'||p.grupo==='Variables')return 'Gastos extraordinarios';
  return p.grupo;
 }
+// El nombre de la tarjeta se puede editar, pero su clave de agrupación no cambia.
+export function etiquetaGrupoVisual(grupo,partidas){
+ // Las tres tarjetas agregadas no son un grupo maestro único.
+ if(['Ingresos','Gastos fijos','Gastos extraordinarios'].includes(grupo))return grupo;
+ const partida=partidas.find(p=>p.grupo===grupo&&grupoVisual(p)===grupo);
+ return partida?.nombre_grupo||grupo;
+}
 export const ordenGrupo=g=>({'Ingresos':0,'Deuda':1,'Gastos fijos':2,'Disfrute':3,'Gastos extraordinarios':5})[g]??4;
 
 const normalizar=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -16,7 +23,7 @@ export function coincidePartida(p,busqueda='',categoria='todos'){
  const grupo=grupoVisual(p);
  const tipo=p.tipo==='ingreso'?'ingresos':p.tipo==='gasto'?'gastos':'ahorro';
  if(categoria!=='todos'&&categoria!==tipo&&categoria!==grupo)return false;
- const texto=normalizar([p.partida??p.nombre,grupo,p.grupo,p.subtipo,tipo].join(' '));
+ const texto=normalizar([p.partida??p.nombre,grupo,p.grupo,p.nombre_grupo,p.subtipo,tipo].join(' '));
  return normalizar(busqueda).split(/\s+/).every(t=>texto.includes(t));
 }
 export function filasPresupuesto(r,filtro,busqueda='',categoria='todos'){
