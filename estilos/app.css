@@ -32,3 +32,21 @@
 .total-destacado.total-neutro{--total-borde:#dce5e1;--total-fondo:#f1f5f2}
 .ahorro-destacado.total-destacado span,.resumen-total.resultado.total-destacado span{font-size:14px;font-weight:750}
 .ahorro-destacado.total-destacado strong,.resumen-total.resultado.total-destacado strong{font-size:clamp(25px,6.8vw,34px);letter-spacing:-.7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* Reordenar por tarjeta sin añadir controles a las partidas durante el uso normal. */
+.budget-group-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px}
+.budget-group-header .group-title{margin:0}
+.ordenar-grupo{font-size:12px;padding:6px 9px!important;white-space:nowrap;min-height:44px}
+.orden-controles{display:flex;align-items:center;gap:5px}.orden-controles button{min-height:44px;padding:6px 9px;font-size:12px;white-space:nowrap}
+.orden-ayuda{padding:0 0 6px}.orden-flecha{font-size:23px;background:#e6edf2;color:#356784;line-height:1}.orden-flecha:disabled{opacity:.3}
+
+/* Resumen mensual: ingresos y gastos con las mismas tres referencias. */
+.presupuesto-resumen-grid{align-items:stretch}
+.presupuesto-resumen.card{padding:12px;min-width:0}
+.presupuesto-resumen h3{margin:0 0 9px;font-size:15px;font-weight:750;color:var(--ink)}
+.presupuesto-resumen.resumen-ingresos{background:#edf5ef}
+.presupuesto-resumen.resumen-gastos{background:#f9eeee}
+.presupuesto-resumen-linea{display:flex;flex-direction:column;gap:2px;margin-top:8px;min-width:0}
+.presupuesto-resumen-linea span{font-size:11px;color:var(--muted)}
+.presupuesto-resumen-linea strong{font-size:clamp(14px,4vw,18px);font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:nowrap;line-height:1.15}
+.presupuesto-resumen-principal strong{font-size:clamp(17px,5vw,24px);letter-spacing:-.5px}

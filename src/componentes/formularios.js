@@ -93,7 +93,7 @@ export function partida(id){
  formulario(p?'Editar partida':'Nueva partida',entrada('nombre','Nombre',p?.nombre||'','maxlength="100" required')+
  seleccion('tipo','Tipo',[['gasto','Gasto'],['ingreso','Ingreso']],p?.tipo||'gasto')+
  '<label>Grupo<input name="grupo" list="grupos" value="'+esc(p?.grupo||'Variables')+'" required maxlength="80"><datalist id="grupos">'+grupos.map(g=>'<option value="'+esc(g)+'"></option>').join('')+'</datalist></label>'+
- check('es_recibo_fijo','Recibo o ingreso único por mes',p?.es_recibo_fijo??false)+entrada('orden','Orden de presentación',p?.orden??orden,'type="number" step="1" required')+check('activa','Partida activa en el maestro',p?.activa??true)+'<p class="muted">Los gastos de varios tiques se acumulan. La activación por año se configura en Presupuesto base. Para reservar un ingreso completo, selecciona el grupo Ingresos para ahorro.</p>',
+ check('es_recibo_fijo','Recibo o ingreso único por mes',p?.es_recibo_fijo??false)+entrada('orden','Orden de presentación',p?.orden??orden,'type="number" step="1" required')+check('activa','Partida activa en el maestro',p?.activa??true)+'<p class="muted">Los gastos de varios tiques se acumulan. La activación por año se configura en Presupuesto base. El grupo Ingresos para ahorro identifica el destino previsto, sin descontar ningún importe hasta registrar el movimiento real.</p>',
  async fd=>{const payload={nombre:String(fd.get('nombre')).trim(),tipo:fd.get('tipo'),grupo:String(fd.get('grupo')).trim(),es_recibo_fijo:fd.has('es_recibo_fijo'),orden:Number(fd.get('orden')),activa:fd.has('activa')};if(p)await update('partidas',id,payload);else await insert('partidas',payload);return 'Partida guardada';});
 }
 export function ejercicio(anio){

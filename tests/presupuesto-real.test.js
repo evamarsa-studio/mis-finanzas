@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepararReal,datosReal,editorReal} from '../src/modulos/presupuesto/real.js';
 import {vistaPresupuesto} from '../src/modulos/presupuesto/vista.js';
+import {grupoVisual,moverPartida,cambiosOrden,guardarOrden} from '../src/modulos/presupuesto/orden.js';
+import {euro} from '../src/utilidades/formato.js';
 import {bloquesPresupuesto} from '../src/modulos/configuracion/vista.js';
 const mes='2020-01-01',fechaActual='2020-01-20',cuentas=[{id:'p',tipo:'pagos',nombre:'Cuenta normal',activa:true},{id:'a',tipo:'ahorro',nombre:'Ahorro',activa:true}];
 const p={id_partida:'luz',partida:'Luz',tipo:'gasto',grupo:'Fijos',es_recibo_fijo:true,importe_previsto:80,pendiente_previsto:80,previsto:8000,real:0,restante:8000,cantidad:0,activa_maestro:true,activa_ejercicio:true,desviacionCent:8000};
@@ -99,9 +101,46 @@ test('presupuesto: orden visual con ingresos juntos, gastos fijos, disfrute, deu
  const partidas=[make('Alquiler','gasto','Fijos'),make('Vaper','gasto','Variables'),make('Supermercado','gasto','Variables'),make('Gasolina','gasto','Variables'),make('Ocio','gasto','Disfrute'),make('Visa','gasto','Deuda'),make('Otros gastos','gasto','Variables'),make('Nómina','ingreso','Ingresos'),make('Paga extra','ingreso','Ingresos para ahorro'),make('Bonus','ingreso','Ingresos para ahorro'),make('Otros ingresos','ingreso','Ingresos'),make('Veterinario','gasto','Extraordinarios')];
  const html=vistaPresupuesto({...r,partidas},'todo',null,cuentas);
  const tarjetas=[...html.matchAll(/<h3 class="group-title">([^<]+)<\/h3>(.*?)<\/article>/g)];
- assert.deepEqual(tarjetas.map(t=>t[1]),['Ingresos','Gastos fijos','Disfrute','Deuda','Gastos extraordinarios']);
+ assert.deepEqual(tarjetas.map(t=>t[1]),['Ingresos','Deuda','Gastos fijos','Disfrute','Gastos extraordinarios']);
  for(const nombre of ['Nómina','Paga extra','Bonus','Otros ingresos'])assert.ok(tarjetas[0][2].includes(nombre));
- for(const nombre of ['Alquiler','Supermercado','Gasolina'])assert.ok(tarjetas[1][2].includes(nombre));
+ for(const nombre of ['Alquiler','Supermercado','Gasolina'])assert.ok(tarjetas[2][2].includes(nombre));
  for(const nombre of ['Vaper','Otros gastos','Veterinario'])assert.ok(tarjetas[4][2].includes(nombre));
  assert.equal((html.match(/class="budget-icon coin-btn"/g)||[]).length,partidas.length);
+});
+
+test('arriba del presupuesto: ingresos y gastos previstos, reales y pendientes',()=>{
+ const html=vistaPresupuesto({...r,ingresosPrevistos:527203,ingresosReales:250060,ingresosPendientes:277143,gastosPrevistos:150000,gastosReales:120000,gastosPendientes:30000},'todo',null,cuentas);
+ assert.match(html,/presupuesto-resumen resumen-ingresos/);assert.match(html,/presupuesto-resumen resumen-gastos/);
+ for(const v of [527203,250060,277143,-150000,-120000,-30000])assert.ok(html.includes(euro(v)));
+ assert.match(html,/Pend. de cobro/);assert.match(html,/Pend. de pago/);
+});
+test('ordenar: las flechas solo aparecen en modo ordenación, con límites y guardado',()=>{
+ const partidas=[{...p,id_partida:'luz',partida:'Luz'},{...p,id_partida:'agua',partida:'Agua'}];
+ const rr={...r,partidas};
+ const normal=vistaPresupuesto(rr,'todo',null,cuentas);
+ assert.match(normal,/data-action="ordenar-grupo"/);
+ assert.doesNotMatch(normal,/data-action="mover-partida"/);
+ const ordenado=vistaPresupuesto(rr,'todo',null,cuentas,null,{grupo:'Gastos fijos',ids:['agua','luz']});
+ assert.ok(ordenado.indexOf('aria-label="Subir Agua"')<ordenado.indexOf('aria-label="Subir Luz"'));
+ assert.match(ordenado,/data-direccion="-1" data-id="agua" disabled/);
+ assert.match(ordenado,/data-direccion="1" data-id="luz" disabled/);
+ assert.match(ordenado,/data-action="guardar-orden"/);
+ assert.doesNotMatch(ordenado,/data-action="real-partida"/);
+});
+test('reordenar guarda en las partidas maestras y conserva espacios de filas ocultas',async()=>{
+ const maestro=[{id:'a',orden:10},{id:'oculta',orden:20},{id:'b',orden:30},{id:'c',orden:40}];
+ assert.deepEqual(moverPartida(['a','b','c'],'b',-1),['b','a','c']);
+ assert.deepEqual(moverPartida(['a','b','c'],'a',-1),['a','b','c']);
+ const cambios=cambiosOrden(maestro,['a','b','c'],['b','a','c']);
+ assert.deepEqual(cambios,[{id:'b',orden:10,anterior:30},{id:'a',orden:30,anterior:10}]);
+ const escritos=[];await guardarOrden(cambios,async(id,orden)=>escritos.push([id,orden]));
+ assert.deepEqual(escritos,[['b',10],['a',30]]);
+ assert.deepEqual(cambiosOrden(maestro,['a','b'],['a','b']),[]);
+ assert.throws(()=>cambiosOrden(maestro,['a','b'],['a','c']));
+ assert.equal(grupoVisual({nombre:'Gasolina',grupo:'Variables',tipo:'gasto'}),'Gastos fijos');
+});
+test('si falla el guardado se intenta restaurar el orden de las partidas escritas',async()=>{
+ const cambios=[{id:'b',orden:10,anterior:30},{id:'a',orden:30,anterior:10}],escritos=[];
+ await assert.rejects(guardarOrden(cambios,async(id,orden)=>{escritos.push([id,orden]);if(id==='a')throw new Error('red');}),/reintentar/);
+ assert.deepEqual(escritos,[['b',10],['a',30],['b',30]]);
 });

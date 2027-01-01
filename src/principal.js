@@ -4,13 +4,14 @@ import {resumenMes} from './utilidades/finanzas.js';
 import {icon} from './componentes/iconos.js';
 import {vistaInicio} from './modulos/inicio/vista.js';
 import {vistaPresupuesto} from './modulos/presupuesto/vista.js';
+import {grupoVisual,filasPresupuesto,moverPartida,cambiosOrden,guardarOrden} from './modulos/presupuesto/orden.js';
 import {datosReal} from './modulos/presupuesto/real.js';
 import {vistaMovimientos} from './modulos/movimientos/vista.js';
 import {vistaAhorro} from './modulos/ahorro/vista.js';
 import {vistaConfiguracion} from './modulos/configuracion/vista.js';
 import * as forms from './componentes/formularios.js';
 const app=document.getElementById('app'),toast=document.getElementById('toast');
-const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null};
+const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null,ordenEdicion:null};
 let toastTimer;
 function notificar(mensaje){clearTimeout(toastTimer);toast.textContent=mensaje;toast.className='toast';toastTimer=setTimeout(()=>{toast.textContent='';toast.className='';},3500);}
 function mesesDisponibles(){
@@ -39,30 +40,60 @@ function render(){
  const r=resumenMes(estado.datos,estado.mes);
  if(!estado.datos.ejercicios.length){app.innerHTML='<article class="card login"><h2>Sin ejercicio configurado</h2><p>Necesitas un ejercicio antes de empezar.</p><button class="secondary wide" data-action="nuevo-ejercicio">Crear ejercicio</button><button class="text wide" data-action="salir">Cerrar sesión</button></article>';return;}
  const pantalla=estado.pantalla;
- const contenido=pantalla==='inicio'?vistaInicio(r):pantalla==='presupuesto'?vistaPresupuesto(r,estado.filtroPresupuesto,estado.edicionReal,estado.datos.cuentas,estado.ultimoReal):pantalla==='movimientos'?vistaMovimientos(estado.datos,r,estado.filtroMovimientos):pantalla==='ahorro'?vistaAhorro(estado.datos,estado.mes):vistaConfiguracion(estado.datos,r,estado.seccion,estado.ejercicioConfig,estado.mesConfig);
+ const contenido=pantalla==='inicio'?vistaInicio(r):pantalla==='presupuesto'?vistaPresupuesto(r,estado.filtroPresupuesto,estado.edicionReal,estado.datos.cuentas,estado.ultimoReal,estado.ordenEdicion):pantalla==='movimientos'?vistaMovimientos(estado.datos,r,estado.filtroMovimientos):pantalla==='ahorro'?vistaAhorro(estado.datos,estado.mes):vistaConfiguracion(estado.datos,r,estado.seccion,estado.ejercicioConfig,estado.mesConfig);
  app.innerHTML='<header class="top"><div class="brand"><img class="brand-mark" src="./recursos/icono.svg?v=2" alt=""> Mis finanzas</div><button class="icon-btn" data-action="config" data-section="" aria-label="Configuración">'+icon('settings')+'</button></header>'+(pantalla==='config'?'':selectorMes(r))+(navigator.onLine?'':'<p class="offline">Sin conexión. No se pueden sincronizar nuevos movimientos.</p>')+'<section id="contenido">'+contenido+'</section>'+nav();
 }
-function ir(pantalla){estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla=pantalla;if(pantalla==='presupuesto')estado.filtroPresupuesto='todo';render();window.scrollTo(0,0);}
-function mesNuevo(mes){estado.edicionReal=null;estado.ultimoReal=null;estado.mes=mes;render();window.scrollTo(0,0);}
+function ir(pantalla){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla=pantalla;if(pantalla==='presupuesto')estado.filtroPresupuesto='todo';render();window.scrollTo(0,0);}
+function mesNuevo(mes){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.mes=mes;render();window.scrollTo(0,0);}
 function exportar(){
  const d=estado.datos,anio=estado.mes.slice(0,4), m=d.movimientos.filter(x=>x.fecha.startsWith(anio)),p=new Map(d.partidas.map(x=>[x.id,x.nombre])),c=new Map(d.cuentas.map(x=>[x.id,x.nombre]));
  const fuga=x=>{let s=String(x??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
  const lineas=[['Fecha','Tipo','Cuenta','Cuenta destino','Partida','Importe','Descripción'],...m.map(v=>[v.fecha,v.tipo,c.get(v.id_cuenta),c.get(v.id_cuenta_destino),p.get(v.id_partida),String(v.importe).replace('.',','),v.descripcion])].map(r=>r.map(fuga).join(';')).join('\r\n');
  const blob=new Blob(['\ufeff'+lineas],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='movimientos-'+anio+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-app.addEventListener('change',e=>{if(e.target.id==='selector-mes')mesNuevo(e.target.value);if(e.target.id==='ejercicio-config'){estado.ejercicioConfig=Number(e.target.value);render();}if(e.target.id==='mes-config'){estado.mesConfig=Number(e.target.value);render();}if(e.target.id==='filtro-movimientos'){estado.filtroMovimientos=e.target.value;render();}});
+app.addEventListener('change',e=>{if(estado.ordenEdicion?.guardando){if(e.target.id==='selector-mes')e.target.value=estado.mes;return;}if(e.target.id==='selector-mes')mesNuevo(e.target.value);if(e.target.id==='ejercicio-config'){estado.ejercicioConfig=Number(e.target.value);render();}if(e.target.id==='mes-config'){estado.mesConfig=Number(e.target.value);render();}if(e.target.id==='filtro-movimientos'){estado.filtroMovimientos=e.target.value;render();}});
 app.addEventListener('click',async e=>{
- const btn=e.target.closest('[data-action]');if(!btn||btn.disabled)return;
+ const btn=e.target.closest('[data-action]');if(!btn||btn.disabled||estado.ordenEdicion?.guardando)return;
  const a=btn.dataset.action,id=btn.dataset.id,r=estado.datos?resumenMes(estado.datos,estado.mes):null;
  try{
   if(a==='nav')ir(btn.dataset.tab);
-  else if(a==='pendientes'){estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla='presupuesto';estado.filtroPresupuesto='pendientes';render();window.scrollTo(0,0);}
-  else if(a==='filtro-presupuesto'){estado.edicionReal=null;estado.ultimoReal=null;estado.filtroPresupuesto=btn.dataset.value;render();}
+  else if(a==='pendientes'){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla='presupuesto';estado.filtroPresupuesto='pendientes';render();window.scrollTo(0,0);}
+  else if(a==='filtro-presupuesto'){estado.ordenEdicion=null;estado.edicionReal=null;estado.ultimoReal=null;estado.filtroPresupuesto=btn.dataset.value;render();}
   else if(a==='mes-prev'||a==='mes-next'){const m=shiftMonth(estado.mes,a==='mes-prev'?-1:1);if(mesesDisponibles().includes(m))mesNuevo(m);}
   else if(a==='ir-hoy')mesNuevo(monthOf(today()));
   else if(a==='ir-mes'){estado.pantalla='presupuesto';mesNuevo(btn.dataset.month);}
-  else if(a==='nuevo'){if(r?.cerrado)throw new Error('El mes está cerrado. Reábrelo para anotar movimientos.');forms.movimiento(id);}
+  else if(a==='ordenar-grupo'){
+   const grupo=btn.dataset.grupo,ids=filasPresupuesto(r,estado.filtroPresupuesto).filter(p=>grupoVisual(p)===grupo).map(p=>p.id_partida);
+   if(ids.length<2)return;
+   estado.edicionReal=null;estado.ordenEdicion={grupo,original:ids,ids:ids.slice(),guardando:false};render();
+  }
+  else if(a==='mover-partida'){
+   const edicion=estado.ordenEdicion;if(!edicion)return;
+   const y=btn.getBoundingClientRect().top;
+   edicion.ids=moverPartida(edicion.ids,id,Number(btn.dataset.direccion));render();
+   const botones=[...app.querySelectorAll('[data-action="mover-partida"]')],nuevo=botones.find(b=>b.dataset.id===id&&b.dataset.direccion===btn.dataset.direccion&&!b.disabled)||botones.find(b=>b.dataset.id===id&&!b.disabled);
+   if(nuevo){window.scrollBy(0,nuevo.getBoundingClientRect().top-y);nuevo.focus({preventScroll:true});}
+  }
+  else if(a==='cancelar-orden'){estado.ordenEdicion=null;render();}
+  else if(a==='guardar-orden'){
+   const edicion=estado.ordenEdicion;if(!edicion)return;
+   edicion.guardando=true;render();
+   try{
+    const maestras=estado.datos.partidas.filter(p=>grupoVisual(p)===edicion.grupo);
+    const cambios=cambiosOrden(maestras,edicion.original,edicion.ids);
+    await guardarOrden(cambios,async(id,orden)=>{
+     const filas=await update('partidas',id,{orden});
+     if(!Array.isArray(filas)||!filas.some(p=>p.id===id&&Number(p.orden)===orden))throw new Error('No se guardó una de las partidas.');
+    });
+    const ordenes=new Map(cambios.map(c=>[c.id,c.orden]));
+    for(const p of estado.datos.partidas)if(ordenes.has(p.id))p.orden=ordenes.get(p.id);
+    for(const p of estado.datos.vista_control_mensual)if(ordenes.has(p.id_partida))p.orden=ordenes.get(p.id_partida);
+    estado.ordenEdicion=null;render();notificar('Orden guardado');
+   }catch(err){edicion.guardando=false;render();throw err;}
+  }
+  else if(a==='nuevo'){estado.ordenEdicion=null;if(r?.cerrado)throw new Error('El mes está cerrado. Reábrelo para anotar movimientos.');forms.movimiento(id);}
   else if(a==='real-partida'||a==='editar-real-tique'){
+   estado.ordenEdicion=null;
    const modo=a==='editar-real-tique'?'lapiz':btn.dataset.modo||(btn.dataset.nuevo==='1'?'monedas':'lapiz');
    if(r.cerrado||(r.mes>monthOf(today())&&modo!=='lapiz'))throw new Error('Solo puedes registrar el real en un mes abierto que ya ha empezado.');
    estado.edicionReal={idPartida:id,idMovimiento:a==='editar-real-tique'?btn.dataset.movimiento:null,modo};
@@ -77,10 +108,10 @@ app.addEventListener('click',async e=>{
   else if(a==='editar-ejercicio')forms.ejercicio(btn.dataset.year);
   else if(a==='nuevo-ejercicio')forms.nuevoEjercicio();
   else if(a==='cerrar'||a==='reabrir')forms.cierre(r,a==='reabrir');
-  else if(a==='config'){estado.edicionReal=null;if(estado.pantalla!=='config'){estado.ejercicioConfig=Number(estado.mes.slice(0,4));estado.mesConfig=Number(estado.mes.slice(5,7));}estado.pantalla='config';estado.seccion=btn.dataset.section||'';render();window.scrollTo(0,0);}
+  else if(a==='config'){estado.ordenEdicion=null;estado.edicionReal=null;if(estado.pantalla!=='config'){estado.ejercicioConfig=Number(estado.mes.slice(0,4));estado.mesConfig=Number(estado.mes.slice(5,7));}estado.pantalla='config';estado.seccion=btn.dataset.section||'';render();window.scrollTo(0,0);}
   else if(a==='exportar')exportar();
   else if(a==='recargar')await actualizar();
-  else if(a==='salir'){await logout();estado.datos=null;estado.pantalla='inicio';renderLogin();}
+  else if(a==='salir'){estado.ordenEdicion=null;await logout();estado.datos=null;estado.pantalla='inicio';renderLogin();}
  }catch(err){console.error(err);notificar(err.message||'No se pudo realizar la acción.');}
 });
 app.addEventListener('submit',async e=>{
