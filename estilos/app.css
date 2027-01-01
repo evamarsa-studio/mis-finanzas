@@ -69,8 +69,11 @@
 .presupuesto-resumen-grid .presupuesto-resumen-linea{gap:1px;margin:5px 0 0}
 .presupuesto-resumen-grid .presupuesto-resumen-linea span{font-size:clamp(9px,2.7vw,12px);line-height:1.15}
 .presupuesto-resumen-grid .presupuesto-resumen-linea strong{font-size:clamp(11px,3.2vw,15px);line-height:1.2;white-space:normal;overflow-wrap:anywhere;letter-spacing:-.3px}
-.presupuesto-resumen-grid .presupuesto-resumen-principal{margin:0 0 7px}
-.presupuesto-resumen-grid .presupuesto-resumen-principal strong{font-size:clamp(13px,3.8vw,22px);letter-spacing:-.55px}
+.presupuesto-resumen-grid .presupuesto-resumen-principal{position:relative;margin:0 0 7px;padding:1px 0 7px;border-bottom:1px solid #718b8033}
+.presupuesto-resumen-grid .presupuesto-resumen-principal span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.presupuesto-resumen-grid .presupuesto-resumen-principal strong{font-size:clamp(14px,4.4vw,25px);font-weight:780;line-height:1.15;letter-spacing:-.8px}
+.presupuesto-resumen-grid .presupuesto-resumen-linea:not(.presupuesto-resumen-principal) strong{font-size:clamp(10px,2.95vw,13px)}
+.presupuesto-resumen-grid .presupuesto-resumen-linea:not(.presupuesto-resumen-principal) span{font-size:clamp(9px,2.5vw,11px)}
 .presupuesto-pantalla .presupuesto-titulo{margin:14px 0 8px}
 .presupuesto-pantalla .subtabs{gap:5px;margin-bottom:7px}
 .presupuesto-pantalla .subtabs button{font-size:12px;padding:3px}
