@@ -210,9 +210,9 @@ test('traspaso registrado: presupuesto actualizado y conciliación con saldo ini
  assert.equal(r.entradasTotales-r.salidasTotales,-2000);
  assert.equal(r.saldoInicioPagos,5000);assert.equal(r.dineroLibre,3000);
  const html=vistaPresupuesto(r,'todo');
- assert.match(html,/Traspasos entre cuentas/);
+ assert.match(html,/Traspaso entre cuentas/);
  assert.ok(html.includes('class="positive">'+signed(20000)));
- assert.ok(html.includes('class="negative">'+signed(-20000)));
+ assert.ok(html.includes('<span>Real</span><strong class="positive">'+euro(120000)));
  assert.equal(r.traspasosPorCuenta.find(c=>c.id==='p').neto,20000);
  assert.equal(r.traspasosPorCuenta.find(c=>c.id==='a').neto,-20000);
  assert.equal(r.traspasosPorCuenta.reduce((s,c)=>s+c.neto,0),0);
@@ -230,12 +230,12 @@ test('traspasos entre cuentas de pagos no se cuentan dos veces, y otras cuentas 
  assert.equal(r.traspasosEntradaTotal,3500);assert.equal(r.traspasosSalidaTotal,12000);
  assert.equal(r.entradasRegistradas,63500);assert.equal(r.salidasRegistradas,17000);
  const html=vistaPresupuesto(r,'todo');
- assert.match(html,/Traspasos entre cuentas/);
+ assert.match(html,/Traspaso entre cuentas/);
  assert.equal(r.traspasosPorCuenta.reduce((s,c)=>s+c.neto,0),0);
  assert.equal(r.traspasosNetoPagos,-8500);
 });
 
-test('traspasos independientes de ingresos y gastos y visibles aunque no haya movimientos',()=>{
+test('traspasos recibidos en ingresos y aportaciones en ahorro, sin alterar gastos',()=>{
  const d=structuredClone(datos);
  d.cuentas[0].nombre='Cuenta de pagos';d.cuentas[1].nombre='Cuenta de ahorro';
  d.movimientos.push({id:'retirada',tipo:'traspaso',fecha:mes,id_cuenta:'a',id_cuenta_destino:'p',importe:60});
@@ -244,14 +244,28 @@ test('traspasos independientes de ingresos y gastos y visibles aunque no haya mo
  assert.equal(r.traspasosPorCuenta[0].neto,-4000);
  assert.equal(r.traspasosPorCuenta[1].neto,4000);
  const html=vistaPresupuesto(r,'todo');
- assert.ok(html.includes('Cuenta de pagos </span><strong class="negative">'+signed(-4000)));
- assert.ok(html.includes('Cuenta de ahorro </span><strong class="positive">'+signed(4000)));
- assert.ok(html.includes('data-action="editar-traspaso" data-id="retirada"'));
- assert.ok(html.includes('<span>Real</span><strong class="positive">'+euro(60000)));
+ assert.match(html,/Traspaso entre cuentas/);
+ assert.match(html,/Aportación al ahorro/);
+ assert.ok(html.includes('data-action="editar-traspaso" data-direccion="entrada"'));
+ assert.ok(html.includes('<span>Real</span><strong class="positive">'+euro(66000)));
+ assert.equal(r.objetivoAhorroMes,8000);
+ assert.equal(r.aportado,10000);
  assert.ok(html.includes('<span>Real</span><strong class="negative">'+euro(-5000)));
- assert.ok(vistaInicio(r).includes('Traspasos netos de pagos</span><strong class="negative">'+euro(-4000)));
+ assert.ok(vistaInicio(r).includes('Aportación al ahorro</span><strong class="negative">'+euro(-10000)));
  const futuro=resumenMes(d,'2030-02-01',mes);
- assert.match(vistaPresupuesto(futuro,'todo'),/Traspasos entre cuentas/);
+ assert.match(vistaPresupuesto(futuro,'todo'),/Traspaso entre cuentas/);
  assert.equal(futuro.traspasosPorCuenta.reduce((s,c)=>s+c.neto,0),0);
- assert.match(vistaPresupuesto(futuro,'todo'),/data-action="nuevo-traspaso" data-direccion="general" disabled/);
+ assert.match(vistaPresupuesto(futuro,'todo'),/data-action="nuevo-traspaso" data-direccion="entrada" disabled/);
+});
+
+test('la aportación prevista suma objetivo habitual y extras destinadas al ahorro sin mover dinero',()=>{
+ const d=ejemploExtra();d.vista_resumen_mensual.at(-1).objetivo_traspaso_mensual=300;
+ const r=resumenMes(d,mesJunio,ahoraEnero);
+ assert.equal(r.objetivoAhorroMes,307143);
+ assert.equal(r.pagosPrevistos,527203);
+ assert.equal(r.aportado,0);
+ const html=vistaPresupuesto(r,'todo');
+ assert.ok(html.includes('<small>Previsto</small><b class="objetivo">'+euro(307143)));
+ assert.ok(html.includes('<small>Por aportar</small><b>'+euro(307143)));
+ assert.match(html,/Ahorro del mes/);
 });

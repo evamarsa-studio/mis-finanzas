@@ -100,12 +100,12 @@ test('presupuesto: orden visual con ingresos juntos, gastos fijos, disfrute, deu
  const make=(partida,tipo,grupo)=>({...p,id_partida:partida,partida,tipo,grupo});
  const partidas=[make('Alquiler','gasto','Fijos'),make('Vaper','gasto','Variables'),make('Supermercado','gasto','Variables'),make('Gasolina','gasto','Variables'),make('Ocio','gasto','Disfrute'),make('Visa','gasto','Deuda'),make('Otros gastos','gasto','Variables'),make('Nómina','ingreso','Ingresos'),make('Paga extra','ingreso','Ingresos para ahorro'),make('Bonus','ingreso','Ingresos para ahorro'),make('Otros ingresos','ingreso','Ingresos'),make('Veterinario','gasto','Extraordinarios')];
  const html=vistaPresupuesto({...r,partidas},'todo',null,cuentas);
- const tarjetas=[...html.matchAll(/<h3 class="group-title">([^<]+)<\/h3>(.*?)<\/article>/g)].filter(t=>t[1]!=='Traspasos entre cuentas');
- assert.deepEqual(tarjetas.map(t=>t[1]),['Ingresos','Deuda','Gastos fijos','Disfrute','Gastos extraordinarios']);
- for(const nombre of ['Nómina','Paga extra','Bonus','Otros ingresos'])assert.ok(tarjetas[0][2].includes(nombre));
+ const tarjetas=[...html.matchAll(/<h3 class="group-title">([^<]+)<\/h3>(.*?)<\/article>/g)];
+ assert.deepEqual(tarjetas.map(t=>t[1]),['Ingresos','Deuda','Gastos fijos','Disfrute','Gastos extraordinarios','Ahorro del mes']);
+ for(const nombre of ['Nómina','Paga extra','Bonus','Otros ingresos','Traspaso entre cuentas'])assert.ok(tarjetas[0][2].includes(nombre));
  for(const nombre of ['Alquiler','Supermercado','Gasolina'])assert.ok(tarjetas[2][2].includes(nombre));
  for(const nombre of ['Vaper','Otros gastos','Veterinario'])assert.ok(tarjetas[4][2].includes(nombre));
- assert.equal((html.match(/class="budget-icon coin-btn"/g)||[]).length,partidas.length+1);
+ assert.equal((html.match(/class="budget-icon coin-btn"/g)||[]).length,partidas.length+2);
 });
 
 test('arriba del presupuesto: ingresos y gastos previstos, reales y pendientes',()=>{

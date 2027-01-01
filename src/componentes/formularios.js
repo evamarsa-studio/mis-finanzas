@@ -1,6 +1,6 @@
 import {esc,cent,euro,today,monthOf,shiftMonth,monthName} from '../utilidades/formato.js';
 import {insert,update,remove,api,rpc} from '../servicios/api.js';
-import {importeSugerido} from '../utilidades/finanzas.js';
+import {importeSugerido,resumenMes} from '../utilidades/finanzas.js';
 const dlg=()=>document.getElementById('dialog');
 const opt=(v,n,sel)=>'<option value="'+esc(v)+'" '+(String(v)===String(sel)?'selected':'')+'>'+esc(n)+'</option>';
 const entrada=(nombre,label,valor='',extra='')=>'<label>'+label+'<input name="'+nombre+'" value="'+esc(valor)+'" '+extra+'></label>';
@@ -29,15 +29,21 @@ export function movimiento(idPartida,idMovimiento,direccionTraspaso=null){
  const tipo=v?.tipo||p?.tipo||(direccionTraspaso?'traspaso':'gasto'),cuentas=datos.cuentas.filter(c=>c.activa||c.id===v?.id_cuenta||c.id===v?.id_cuenta_destino);
  if(!cuentas.length)throw new Error('Crea primero una cuenta.');
  const pagos=cuentas.find(c=>c.tipo==='pagos'),ahorro=cuentas.find(c=>c.tipo==='ahorro')||cuentas.find(c=>c.tipo!=='pagos');
- const opcCuentas=cuentas.map(c=>[c.id,c.nombre+' '+(c.identificador||'')]);
+ const opcionesCuenta=lista=>lista.map(c=>[c.id,c.nombre+' '+(c.identificador||'')]);
+ const opcCuentas=opcionesCuenta(cuentas);
+ const origenes=direccionTraspaso==='entrada'?cuentas.filter(c=>c.tipo!=='pagos'):direccionTraspaso==='ahorro'?cuentas.filter(c=>c.tipo!=='ahorro'):cuentas;
+ const destinos=direccionTraspaso==='entrada'?cuentas.filter(c=>c.tipo==='pagos'):direccionTraspaso==='ahorro'?cuentas.filter(c=>c.tipo==='ahorro'):cuentas;
+ if(direccionTraspaso&&(!origenes.length||!destinos.length))throw new Error('Necesitas una cuenta de origen y otra de destino.');
  const previsto=datos.vista_control_mensual.find(x=>x.mes===mes&&x.id_partida===idPartida);
- const importeInicial=v?.importe??importeSugerido(previsto);
+ const resumenAhorro=direccionTraspaso==='ahorro'?resumenMes(datos,mes):null;
+ const sugerenciaAhorro=resumenAhorro?Math.max(0,resumenAhorro.objetivoAhorroMes-resumenAhorro.aportado)/100:0;
+ const importeInicial=v?.importe??(resumenAhorro?sugerenciaAhorro||'':importeSugerido(previsto));
  const contenido=(direccionTraspaso?'<input type="hidden" name="tipo" value="traspaso">':seleccion('tipo','Tipo de movimiento',[['gasto','Gasto'],['ingreso','Ingreso'],['traspaso','Traspaso entre cuentas']],tipo))+money('importe','Importe (€)',importeInicial)+(previsto&&!v&&previsto.grupo!=='Extraordinarios'?'<p class="muted">Previsto este mes: '+euro(cent(previsto.importe_previsto))+' · Pendiente: '+euro(cent(previsto.pendiente_previsto))+'. Puedes cambiar el importe.</p>':'')+
  '<div id="campos-tipo"></div>'+entrada('fecha','Fecha',v?.fecha||fechaParaMes(mes),'type="date" max="'+today()+'" required')+entrada('descripcion','Descripción (opcional)',v?.descripcion||'','maxlength="500" placeholder="Ej. Compra semanal"')+
  '<p class="muted">Un traspaso es solo el registro de una transferencia ya realizada en tu banco, no realiza pagos desde la app.</p>';
  formulario(direccionTraspaso?(v?'Editar traspaso':'Registrar traspaso'):(v?'Editar movimiento':'Nuevo movimiento'),contenido,async(fd)=>{
  const tipo=fd.get('tipo'),origen=fd.get('id_cuenta'),destino=tipo==='traspaso'?fd.get('id_cuenta_destino'):null,partida=tipo==='traspaso'?null:fd.get('id_partida'),importe=monto(fd.get('importe'));
- if(tipo==='traspaso'&&(!destino||destino===origen||importe<=0))throw new Error('Elige dos cuentas diferentes y un importe positivo.');
+ if(tipo==='traspaso'&&(!destino||destino===origen||importe<=0||!origenes.some(c=>c.id===origen)||!destinos.some(c=>c.id===destino)))throw new Error('Elige dos cuentas diferentes y un importe positivo.');
  if(tipo!=='traspaso'&&!partida)throw new Error('Selecciona una partida.');
  const payload={tipo,fecha:fd.get('fecha'),id_cuenta:origen,id_cuenta_destino:destino,id_partida:partida,importe,descripcion:String(fd.get('descripcion')||'')};
  if(direccionTraspaso&&monthOf(payload.fecha)!==mes)throw new Error('Elige una fecha del mes seleccionado.');
@@ -49,7 +55,7 @@ export function movimiento(idPartida,idMovimiento,direccionTraspaso=null){
  function dibujar(){
  const t=form.elements.tipo.value;
  if(t==='traspaso'){
- campos.innerHTML=seleccion('id_cuenta','Cuenta de origen',opcCuentas,v?.id_cuenta||(direccionTraspaso==='entrada'?ahorro?.id:pagos?.id))+seleccion('id_cuenta_destino','Cuenta de destino',opcCuentas,v?.id_cuenta_destino||(direccionTraspaso==='entrada'?pagos?.id:ahorro?.id));
+ campos.innerHTML=seleccion('id_cuenta','Cuenta de origen',opcionesCuenta(origenes),v?.id_cuenta||(direccionTraspaso==='entrada'?ahorro?.id:pagos?.id))+seleccion('id_cuenta_destino','Cuenta de destino',opcionesCuenta(destinos),v?.id_cuenta_destino||(direccionTraspaso==='entrada'?pagos?.id:ahorro?.id));
  }else{
  const opciones=datos.partidas.filter(p=>p.tipo===t&&(p.activa||p.id===v?.id_partida)).sort((a,b)=>a.orden-b.orden).map(p=>[p.id,p.nombre]);
  campos.innerHTML=seleccion('id_partida','Partida',opciones,v?.id_partida||idPartida)+seleccion('id_cuenta','Cuenta',opcCuentas,v?.id_cuenta||pagos?.id);

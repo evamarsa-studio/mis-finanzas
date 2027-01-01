@@ -97,8 +97,9 @@ app.addEventListener('click',async e=>{
   }
   else if(a==='editar-traspaso'){
    if(r.cerrado||r.futuro)throw new Error('El mes no permite editar traspasos.');
-   const movimiento=r.traspasos.find(m=>m.id===id);
-   if(movimiento)forms.movimiento(null,movimiento.id,'general');
+   const direccion=btn.dataset.direccion,movimientos=direccion==='ahorro'?r.traspasosAhorro:r.traspasosEntrada;
+   if(movimientos.length===1)forms.movimiento(null,movimientos[0].id,direccion);
+   else if(movimientos.length>1){estado.filtroMovimientos='traspaso';ir('movimientos');}
   }
   else if(a==='nuevo'){estado.ordenEdicion=null;if(r?.cerrado)throw new Error('El mes está cerrado. Reábrelo para anotar movimientos.');forms.movimiento(id);}
   else if(a==='real-partida'||a==='editar-real-tique'){

@@ -18,7 +18,8 @@ export function resumenMes(datos,mes,ahora=today()){
   return {...c,entradas,salidas,neto:entradas-salidas};
  });
  const sum=(pred)=>movimientos.filter(pred).reduce((s,m)=>s+cent(m.importe),0);
- const haciaAhorro=sum(m=>m.tipo==='traspaso'&&tipos.get(m.id_cuenta_destino)==='ahorro'&&tipos.get(m.id_cuenta)!=='ahorro');
+ const traspasosAhorro=traspasos.filter(m=>tipos.get(m.id_cuenta_destino)==='ahorro'&&tipos.get(m.id_cuenta)!=='ahorro');
+ const haciaAhorro=traspasosAhorro.reduce((s,m)=>s+cent(m.importe),0);
  const desdeAhorro=sum(m=>m.tipo==='traspaso'&&tipos.get(m.id_cuenta)==='ahorro'&&tipos.get(m.id_cuenta_destino)!=='ahorro');
  // Entradas y salidas de pagos procedentes de otras cuentas: los traspasos internos
  // entre dos cuentas de pagos no cambian el total disponible y se excluyen.
@@ -26,6 +27,7 @@ export function resumenMes(datos,mes,ahora=today()){
  const traspasosSalida=movimientos.filter(m=>m.tipo==='traspaso'&&tipos.get(m.id_cuenta)==='pagos'&&tipos.get(m.id_cuenta_destino)!=='pagos');
  const traspasosEntradaTotal=traspasosEntrada.reduce((s,m)=>s+cent(m.importe),0);
  const traspasosSalidaTotal=traspasosSalida.reduce((s,m)=>s+cent(m.importe),0);
+ const salidasAhorroPagos=traspasosSalida.filter(m=>tipos.get(m.id_cuenta_destino)==='ahorro').reduce((s,m)=>s+cent(m.importe),0);
  const saldoInicioPagos=datos.vista_saldos_mensuales.filter(c=>c.mes===mes&&c.tipo==='pagos').reduce((s,c)=>s+cent(c.saldo_inicio),0);
  const aportado=haciaAhorro+sum(m=>m.tipo==='ingreso'&&tipos.get(m.id_cuenta)==='ahorro');
  const retirado=desdeAhorro+sum(m=>m.tipo==='gasto'&&tipos.get(m.id_cuenta)==='ahorro');
@@ -34,7 +36,11 @@ export function resumenMes(datos,mes,ahora=today()){
  const saldoPagos=cent(fila?.saldo_pagos), gastosPendientes=cent(fila?.gastos_pendientes),ingresosPendientes=cent(fila?.ingresos_pendientes);
  // Una paga o bonus se mantiene en pagos hasta que exista una salida registrada.
  // Si se cobra directamente en ahorro, se refleja como una aportación real.
- const idsAhorro=new Set(partidas.filter(p=>p.tipo==='ingreso'&&p.grupo==='Ingresos para ahorro').map(p=>p.id_partida));
+ const partidasAhorro=partidas.filter(p=>p.tipo==='ingreso'&&p.grupo==='Ingresos para ahorro');
+ const idsAhorro=new Set(partidasAhorro.map(p=>p.id_partida));
+ const objetivo=cent(fila?.objetivo_traspaso_mensual);
+ const extrasAhorroPrevistos=partidasAhorro.reduce((s,p)=>s+p.previsto,0);
+ const objetivoAhorroMes=objetivo+extrasAhorroPrevistos;
  const extrasDirectos=sum(m=>m.tipo==='ingreso'&&idsAhorro.has(m.id_partida)&&tipos.get(m.id_cuenta)==='ahorro');
  const entradasRegistradas=ingresosReales+traspasosEntradaTotal,salidasRegistradas=gastosReales+traspasosSalidaTotal+extrasDirectos;
  const anterior=datos.vista_resumen_mensual.find(x=>x.mes===shiftMonth(mes,-1));
@@ -46,9 +52,9 @@ export function resumenMes(datos,mes,ahora=today()){
  const dineroLibre=pagosPrevistos-gastosPendientes;
  const disponibleRegistrado=saldoPagos-gastosPendientes;
  return {mes,ejercicio,cuentas,partidas,movimientos,cerrado:!!fila?.cerrado,
-  objetivo:cent(fila?.objetivo_traspaso_mensual),saldoPagos,saldoAhorro:cent(fila?.saldo_ahorro),
+  objetivo,objetivoAhorroMes,extrasAhorroPrevistos,saldoPagos,saldoAhorro:cent(fila?.saldo_ahorro),
   ingresosPrevistos,gastosPrevistos:cent(fila?.gastos_previstos),
-  ingresosReales,gastosReales,entradasRegistradas,salidasRegistradas,desdeAhorro,haciaAhorro,traspasosEntrada,traspasosSalida,traspasosEntradaTotal,traspasosSalidaTotal,traspasos,traspasosPorCuenta,traspasosNetoPagos:traspasosEntradaTotal-traspasosSalidaTotal,saldoInicioPagos,
+  ingresosReales,gastosReales,entradasRegistradas,salidasRegistradas,desdeAhorro,haciaAhorro,traspasosEntrada,traspasosSalida,traspasosEntradaTotal,traspasosSalidaTotal,traspasosAhorro,salidasAhorroPagos,traspasos,traspasosPorCuenta,traspasosNetoPagos:traspasosEntradaTotal-traspasosSalidaTotal,saldoInicioPagos,
   entradasTotales:entradasRegistradas+ingresosPendientes,salidasTotales:salidasRegistradas+gastosPendientes,
   gastosPendientes,ingresosPendientes,
   dineroLibre,disponibleRegistrado,pagosPrevistos,extrasDirectos,futuro,ahorroNeto:cent(fila?.ahorro_neto_real),aportado,retirado};
