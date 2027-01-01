@@ -6,7 +6,7 @@ import {vistaInicio} from './modulos/inicio/vista.js';
 import {vistaPresupuesto,vistaPartidasPresupuesto} from './modulos/presupuesto/vista.js';
 import {grupoVisual,filasPresupuesto,moverPartida,cambiosOrden,guardarOrden,opcionesSubgrupos,claveSeccionSubgrupo,ordenarSecciones,maestrasClasificadas,cambiosOrdenCarpetas} from './modulos/presupuesto/orden.js';
 import {claveCarpetaPresupuesto} from './modulos/presupuesto/carpetas.js';
-import {datosReal} from './modulos/presupuesto/real.js';
+import {datosReal,cerrarEdicionGuardada} from './modulos/presupuesto/real.js';
 import {vistaMovimientos} from './modulos/movimientos/vista.js';
 import {vistaAnalitica} from './modulos/analitica/vista.js';
 import {vistaConfiguracion} from './modulos/configuracion/vista.js';
@@ -176,8 +176,8 @@ app.addEventListener('click',async e=>{
   }
   else if(a==='restaurar-traspaso'){
    if(r.cerrado)throw new Error('Reabre el mes antes de cambiar el presupuesto.');
-   btn.disabled=true;
-   try{await rpc('ajustar_presupuesto_traspaso_mensual',{p_mes:r.mes,p_tipo:btn.dataset.direccion,p_importe_previsto:null});await actualizar('Previsión habitual restaurada');}
+   btn.disabled=true;const edicion=estado.edicionReal;
+   try{await rpc('ajustar_presupuesto_traspaso_mensual',{p_mes:r.mes,p_tipo:btn.dataset.direccion,p_importe_previsto:null});cerrarEdicionGuardada(estado,r.mes,edicion);await actualizar('Previsión habitual restaurada');}
    catch(err){btn.disabled=false;throw err;}
   }
   else if(a==='acciones-rapidas'){estado.ordenEdicion=null;estado.edicionReal=null;menuAcciones(estado.datos,estado.mes,{nuevo:mes=>forms.movimiento(null,null,null,mes),lote:mes=>registrarLote(estado,mes),redistribuir:mes=>redistribuir(estado,mes)});}
@@ -216,10 +216,11 @@ app.addEventListener('submit',async e=>{
   e.preventDefault();const boton=form.querySelector('button[type=submit]'),error=form.querySelector('.form-error');
   if(boton.disabled)return;boton.disabled=true;error.textContent='';boton.textContent='Guardando…';
   try{
-   const r=resumenMes(estado.datos,estado.mes),direccion=form.dataset.direccion,raw=String(new FormData(form).get('importe')??'').trim(),importe=Number(raw.replace(',','.'));
+   const edicion=estado.edicionReal,r=resumenMes(estado.datos,estado.mes),direccion=form.dataset.direccion,raw=String(new FormData(form).get('importe')??'').trim(),importe=Number(raw.replace(',','.'));
    if(r.cerrado||r.mes!==form.dataset.month||!['ahorro','entrada'].includes(direccion))throw new Error('No se puede modificar este presupuesto.');
    if(!raw||!Number.isFinite(importe)||importe<0||importe>9999999999.99)throw new Error('Introduce un importe previsto válido.');
    await rpc('ajustar_presupuesto_traspaso_mensual',{p_mes:r.mes,p_tipo:direccion,p_importe_previsto:Math.round(importe*100)/100});
+   cerrarEdicionGuardada(estado,r.mes,edicion);
    await actualizar('Presupuesto mensual actualizado');
   }catch(err){error.textContent=err.message||'No se pudo guardar el previsto.';boton.disabled=false;boton.textContent='Guardar previsto';}
   return;
@@ -228,10 +229,11 @@ app.addEventListener('submit',async e=>{
   e.preventDefault();const boton=form.querySelector('button[type=submit]'),error=form.querySelector('.form-error');
   if(boton.disabled)return;boton.disabled=true;error.textContent='';boton.textContent='Guardando…';
   try{
-   const r=resumenMes(estado.datos,estado.mes),p=r.partidas.find(v=>v.id_partida===form.dataset.id),raw=String(new FormData(form).get('importe')??'').trim(),importe=Number(raw.replace(',','.'));
+   const edicion=estado.edicionReal,r=resumenMes(estado.datos,estado.mes),p=r.partidas.find(v=>v.id_partida===form.dataset.id),raw=String(new FormData(form).get('importe')??'').trim(),importe=Number(raw.replace(',','.'));
    if(!p||r.cerrado||r.mes!==form.dataset.month)throw new Error('No se puede modificar este presupuesto.');
    if(!raw||!Number.isFinite(importe)||importe<0)throw new Error('Introduce un importe previsto válido.');
    await rpc('ajustar_presupuesto_mensual',{p_ejercicio:Number(r.mes.slice(0,4)),p_mes:Number(r.mes.slice(5,7)),p_id_partida:p.id_partida,p_importe_previsto:Math.round(importe*100)/100});
+   cerrarEdicionGuardada(estado,r.mes,edicion);
    await actualizar('Presupuesto mensual actualizado');
   }catch(err){error.textContent=err.message||'No se pudo guardar el previsto.';boton.disabled=false;boton.textContent='Guardar previsto';}
   return;

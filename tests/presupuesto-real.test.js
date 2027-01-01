@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {prepararReal,datosReal,editorReal} from '../src/modulos/presupuesto/real.js';
+import {prepararReal,datosReal,editorReal,cerrarEdicionGuardada} from '../src/modulos/presupuesto/real.js';
 import {vistaPresupuesto,totalesCuadroMando} from '../src/modulos/presupuesto/vista.js';
 import {grupoVisual,moverPartida,cambiosOrden,guardarOrden,cambiosOrdenCarpetas,rangosCarpetas,claveOrdenCarpeta,ordenarSecciones} from '../src/modulos/presupuesto/orden.js';
 import {euro,signed} from '../src/utilidades/formato.js';
@@ -413,4 +413,19 @@ test('las fechas del maestro son opcionales para el histórico y no admiten un f
  f.set('fecha_inicio','2027-07-01');f.set('fecha_fin','2027-06-30');
  assert.throws(()=>leerVigencia(f),/anterior/);
  f.set('fecha_fin','2028-12-31');assert.deepEqual(leerVigencia(f),{fecha_inicio:'2027-07-01',fecha_fin:'2028-12-31'});
+});
+
+test('guardar previsto cierra solo el editor correspondiente al mismo mes y pantalla',()=>{
+ const edicion={idPartida:'luz',modo:'lapiz'},estado={pantalla:'presupuesto',mes,edicionReal:edicion};
+ assert.equal(cerrarEdicionGuardada(estado,mes,edicion),true);
+ assert.equal(estado.edicionReal,null);
+ const otro={direccionTraspaso:'ahorro',modo:'lapiz'};
+ estado.edicionReal=otro;
+ assert.equal(cerrarEdicionGuardada(estado,mes,edicion),false);
+ assert.equal(estado.edicionReal,otro);
+ assert.equal(cerrarEdicionGuardada(estado,'2020-02-01',otro),false);
+ estado.pantalla='inicio';
+ assert.equal(cerrarEdicionGuardada(estado,mes,otro),false);
+ estado.pantalla='presupuesto';
+ assert.equal(cerrarEdicionGuardada(estado,mes,otro),true);
 });

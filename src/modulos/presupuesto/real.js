@@ -45,3 +45,12 @@ export function editorLapiz(r,p,cuentas,idMovimiento){
  const realEditable=r.mes<=monthOf(today());
  return '<div class="lapiz-editor"><div class="real-editor-title"><strong>Editar partida</strong><button type="button" class="text" data-action="cancelar-real" aria-label="Cerrar editor">✕</button></div>'+previsto+(realEditable?editorReal(r,p,cuentas,idMovimiento,'lapiz'):'')+'</div>';
 }
+
+
+// Cierra únicamente el editor que se acaba de guardar, nunca otro que se
+// haya abierto mientras la operación estaba pendiente.
+export function cerrarEdicionGuardada(estado,mes,edicion){
+ if(!edicion||estado.pantalla!=='presupuesto'||estado.mes!==mes||estado.edicionReal!==edicion)return false;
+ estado.edicionReal=null;
+ return true;
+}
