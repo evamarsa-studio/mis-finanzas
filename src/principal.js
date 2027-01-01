@@ -11,6 +11,9 @@ import {vistaMovimientos} from './modulos/movimientos/vista.js';
 import {vistaAnalitica} from './modulos/analitica/vista.js';
 import {vistaConfiguracion} from './modulos/configuracion/vista.js';
 import * as forms from './componentes/formularios.js';
+import {menuAcciones} from './modulos/acciones/menu.js';
+import {registrarLote} from './modulos/acciones/lote.js';
+import {redistribuir} from './modulos/acciones/redistribuir.js';
 const app=document.getElementById('app'),toast=document.getElementById('toast');
 const estado={datos:null,mes:monthOf(today()),pantalla:'inicio',seccion:'',filtroPresupuesto:'todo',busquedaPresupuesto:'',categoriaPresupuesto:'todos',subgrupoPresupuesto:'todos',filtroMovimientos:'todos',ejercicioConfig:null,mesConfig:null,edicionReal:null,ultimoReal:null,ordenEdicion:null,carpetasCerradas:new Set(),carpetasAbiertasPresupuesto:new Set(),mostrarFueraVigencia:false,analitica:{seccion:'ahorro',periodo:'anio',anio:null,mes:null,tipo:'gasto',grupo:'todos',subgrupo:'todos',partida:'todos',nivel:'subgrupos'}};
 let toastTimer;
@@ -29,7 +32,7 @@ function renderLogin(error=''){
 function renderError(m){app.innerHTML='<article class="card login"><h2>No se pudo cargar</h2><p class="muted">'+esc(m)+'</p><button class="primary wide" data-action="recargar">Reintentar</button><button class="text wide" data-action="salir">Cerrar sesión</button></article>';}
 function nav(){
  const item=(id,label,ico)=>'<button data-action="nav" data-tab="'+id+'" class="'+(estado.pantalla===id?'active':'')+'" aria-label="'+label+'">'+icon(ico)+'<span>'+label+'</span></button>';
- return '<nav class="nav" aria-label="Navegación principal">'+item('inicio','Inicio','home')+item('presupuesto','Presupuesto','budget')+'<button class="create" data-action="nuevo" aria-label="Nuevo movimiento">＋</button>'+item('movimientos','Movimientos','movements')+item('analitica','Analítica','savings')+'</nav>';
+ return '<nav class="nav" aria-label="Navegación principal">'+item('inicio','Inicio','home')+item('presupuesto','Presupuesto','budget')+'<button class="create" data-action="acciones-rapidas" aria-label="Acciones rápidas">＋</button>'+item('movimientos','Movimientos','movements')+item('analitica','Analítica','savings')+'</nav>';
 }
 function selectorMes(r){
  const meses=mesesDisponibles(),indice=meses.indexOf(estado.mes),actual=monthOf(today());
@@ -177,6 +180,7 @@ app.addEventListener('click',async e=>{
    try{await rpc('ajustar_presupuesto_traspaso_mensual',{p_mes:r.mes,p_tipo:btn.dataset.direccion,p_importe_previsto:null});await actualizar('Previsión habitual restaurada');}
    catch(err){btn.disabled=false;throw err;}
   }
+  else if(a==='acciones-rapidas'){estado.ordenEdicion=null;estado.edicionReal=null;menuAcciones(estado.datos,estado.mes,{nuevo:mes=>forms.movimiento(null,null,null,mes),lote:mes=>registrarLote(estado,mes),redistribuir:mes=>redistribuir(estado,mes)});}
   else if(a==='nuevo'){estado.ordenEdicion=null;if(r?.cerrado)throw new Error('El mes está cerrado. Reábrelo para anotar movimientos.');forms.movimiento(id);}
   else if(a==='real-partida'||a==='editar-real-tique'){
    estado.ordenEdicion=null;

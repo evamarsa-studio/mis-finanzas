@@ -3,7 +3,7 @@
 Aplicación web progresiva (PWA) de control financiero personal. Interfaz móvil, datos privados en Supabase y código fuente estático alojable gratuitamente mediante GitHub Pages.
 
 ## Organización
-- `src/modulos/`: inicio, presupuesto, movimientos, analítica y configuración, cada uno en su propio módulo.
+- `src/modulos/`: inicio, presupuesto, movimientos, analítica, acciones rápidas y configuración, cada uno en su propio módulo.
 - `src/componentes/`: formularios, iconos y gráficos reutilizables.
 - `src/servicios/`: autenticación, consultas y llamadas a Supabase.
 - `src/utilidades/`: formato y proyecciones financieras.

@@ -10,23 +10,25 @@ const check=(nombre,label,on)=>'<label class="checkline"><input type="checkbox" 
 const money=(nombre,label,v)=>entrada(nombre,label,v,'type="number" min="0" step="0.01" inputmode="decimal" required');
 let contexto;
 export function configurarFormularios(ctx){contexto=ctx;}
-function formulario(titulo,contenido,guardar,{texto='Guardar',borrar,alAbrir}={}){
+export function formulario(titulo,contenido,guardar,{texto='Guardar',borrar,alAbrir}={}){
  const dialog=dlg();
  dialog.innerHTML='<form class="dialog-form"><div class="row"><h2>'+esc(titulo)+'</h2><button class="text" type="button" data-cancel aria-label="Cerrar">✕</button></div>'+contenido+'<p class="form-error" aria-live="polite"></p><div class="form-actions"><button class="secondary" type="button" data-cancel>Cancelar</button>'+(borrar?'<button class="danger" type="button" data-delete>Eliminar</button>':'')+'<button class="primary" type="submit">'+esc(texto)+'</button></div></form>';
  const form=dialog.querySelector('form'),error=form.querySelector('.form-error'),boton=form.querySelector('[type=submit]');
- form.querySelectorAll('[data-cancel]').forEach(x=>x.onclick=()=>dialog.close());
+ form.querySelectorAll('[data-cancel]').forEach(x=>x.onclick=()=>{if(boton.dataset.guardando!=='1')dialog.close();});
+ dialog.oncancel=e=>{if(boton.disabled&&boton.dataset.guardando==='1')e.preventDefault();};
  if(borrar)form.querySelector('[data-delete]').onclick=async()=>{if(!confirm('¿Eliminar este movimiento?'))return;try{await borrar();dialog.close();await contexto.actualizar('Movimiento eliminado');}catch(e){error.textContent=e.message;}};
- form.addEventListener('submit',async e=>{e.preventDefault();error.textContent='';boton.disabled=true;const original=boton.textContent;boton.textContent='Guardando…';
-  try{const resultado=await guardar(new FormData(form),form);dialog.close();if(typeof resultado==='function'){resultado();return;}await contexto.actualizar(resultado||'Guardado correctamente');}
-  catch(e){error.textContent=e.message||String(e);boton.disabled=false;boton.textContent=original;}
+ form.addEventListener('submit',async e=>{e.preventDefault();if(boton.disabled)return;error.textContent='';const fd=new FormData(form);boton.disabled=true;boton.dataset.guardando='1';const original=boton.textContent;boton.textContent='Guardando…';
+  const controles=[...form.elements].filter(x=>x!==boton&&!x.disabled);for(const x of controles)x.disabled=true;
+  try{const resultado=await guardar(fd,form);dialog.close();if(typeof resultado==='function'){resultado();return;}await contexto.actualizar(resultado||'Guardado correctamente');}
+  catch(e){error.textContent=e.message||String(e);boton.disabled=false;boton.dataset.guardando='0';boton.textContent=original;for(const x of controles)x.disabled=false;}
  });
  if(!dialog.open)dialog.showModal();
  if(alAbrir)alAbrir(form);
 }
 function monto(v){const n=Number(String(v).replace(',','.'));if(v===''||!Number.isFinite(n)||n<0)throw new Error('Introduce un importe válido.');return Math.round(n*100)/100;}
 function fechaParaMes(mes){return mes===monthOf(today())?today():mes>monthOf(today())?today():mes;}
-export function movimiento(idPartida,idMovimiento,direccionTraspaso=null){
- const {datos,mes}=contexto.estado, v=datos.movimientos.find(x=>x.id===idMovimiento),p=datos.partidas.find(x=>x.id===idPartida);
+export function movimiento(idPartida,idMovimiento,direccionTraspaso=null,mesElegido=null){
+ const {datos}=contexto.estado,mes=mesElegido||contexto.estado.mes, v=datos.movimientos.find(x=>x.id===idMovimiento),p=datos.partidas.find(x=>x.id===idPartida);
  const tipo=v?.tipo||p?.tipo||(direccionTraspaso?'traspaso':'gasto'),cuentas=datos.cuentas.filter(c=>c.activa||c.id===v?.id_cuenta||c.id===v?.id_cuenta_destino);
  if(!cuentas.length)throw new Error('Crea primero una cuenta.');
  const pagos=cuentas.find(c=>c.tipo==='pagos'),ahorro=cuentas.find(c=>c.tipo==='ahorro')||cuentas.find(c=>c.tipo!=='pagos');

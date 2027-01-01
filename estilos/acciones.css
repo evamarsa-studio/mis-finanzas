@@ -1,0 +1,43 @@
+/* Menú y formularios de acciones rápidas, optimizados para pantallas pequeñas. */
+.acciones-dialog{display:grid;gap:12px}
+.acciones-dialog>.row{padding:0}
+.acciones-dialog h2{margin:0}
+.acciones-menu-lista{display:grid;gap:8px}
+.accion-menu{display:grid;grid-template-columns:42px minmax(0,1fr) 18px;gap:11px;align-items:center;text-align:left;background:#f3f6f7;border:1px solid #dfe7ea;border-radius:13px;padding:12px 9px;color:var(--ink)}
+.accion-menu-icono{width:42px;height:42px;display:grid;place-items:center;background:#e2edf2;color:#356784;border-radius:11px}
+.accion-menu svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.accion-menu>svg{width:15px;color:#597481}
+.accion-menu strong{display:block;font-size:15px}
+.accion-menu small{display:block;font-size:11px;font-weight:450;color:var(--muted);margin:4px 0 0;line-height:1.3}
+#accion-estado{margin:0}#accion-estado:empty{display:none}
+.lote-filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;min-width:0}
+.lote-filtros label{font-size:11px;min-width:0}
+.lote-filtros select,.lote-filtros input{padding:7px 6px;min-width:0;max-width:100%;font-size:13px}
+.lote-lista{display:grid;gap:6px;max-height:43dvh;overflow-y:auto;overscroll-behavior:contain}
+.lote-fila{background:#f8faf9;border:1px solid #e1e9e5;border-radius:11px;padding:8px;min-width:0}
+.lote-fila.seleccionado{border-color:#86b4a1;background:#edf6f1}
+.lote-linea{display:grid;grid-template-columns:minmax(0,1fr) minmax(80px,100px);gap:8px;align-items:center}
+.lote-marca{display:flex;align-items:center;gap:7px;line-height:1.25;color:var(--ink)}
+.lote-marca input{flex:none;margin:0}
+.lote-marca span{min-width:0}
+.lote-marca strong{display:block;font-size:13px;overflow-wrap:anywhere}
+.lote-marca small{display:block;font-size:10px;font-weight:450;color:var(--muted);margin-top:3px}
+.lote-importe{font-size:10px;gap:3px;min-width:0}
+.lote-importe input{font-size:16px;text-align:right;font-variant-numeric:tabular-nums;padding:6px;min-width:0}
+.lote-importe input:disabled{opacity:.64;background:#f2f5f4}
+.lote-opciones{padding:4px 0 0}
+.lote-opciones summary{font-size:11px;color:#356784;padding:7px 0;cursor:pointer}
+.lote-opciones>.lote-filtros{margin-top:3px}
+.lote-total{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;padding:10px 12px;border-radius:12px;background:#153a3c;color:#fff;font-size:12px;font-variant-numeric:tabular-nums}
+.lote-total strong{grid-column:1/-1;font-size:14px}
+.lote-total span{min-width:0;overflow-wrap:anywhere}
+.reasignar-info{font-size:11px;color:var(--muted);margin-top:-9px;line-height:1.4}
+.reasignar-info:empty{display:none}
+.reasignar-importe{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.reasignar-importe button{font-size:12px;padding:8px;min-height:44px}
+.reasignar-prevista{background:#e8f2ed;border:1px solid #b1d6c6;border-radius:12px;padding:10px 12px}
+.reasignar-fila{display:flex;flex-direction:column;gap:5px;font-size:13px}
+.reasignar-fila+.reasignar-fila{padding-top:10px;margin-top:8px;border-top:1px solid #c9ded3}
+.reasignar-fila span{font-variant-numeric:tabular-nums;color:#516c6b}
+.reasignar-fila b{color:#174e45}
+.lote-fila[hidden],.lote-opciones[hidden],#lote-vacio[hidden],.reasignar-prevista[hidden]{display:none}
