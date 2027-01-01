@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepararReal,datosReal,editorReal} from '../src/modulos/presupuesto/real.js';
 import {vistaPresupuesto,totalesCuadroMando} from '../src/modulos/presupuesto/vista.js';
-import {grupoVisual,moverPartida,cambiosOrden,guardarOrden} from '../src/modulos/presupuesto/orden.js';
+import {grupoVisual,moverPartida,cambiosOrden,guardarOrden,cambiosOrdenCarpetas,rangosCarpetas,claveOrdenCarpeta,ordenarSecciones} from '../src/modulos/presupuesto/orden.js';
 import {euro} from '../src/utilidades/formato.js';
 import {bloquesPresupuesto} from '../src/modulos/configuracion/vista.js';
 const mes='2020-01-01',fechaActual='2020-01-20',cuentas=[{id:'p',tipo:'pagos',nombre:'Cuenta normal',activa:true},{id:'a',tipo:'ahorro',nombre:'Ahorro',activa:true}];
@@ -283,4 +283,49 @@ test('ingresos: habituales y destinados al ahorro conservan sus carpetas dentro 
  assert.match(html,/carpeta-subtitulo">Ingresos destinados al ahorro · Trabajo/);
  const soloAhorro=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','Ingresos','','sub:ingresos destinados al ahorro');
  assert.match(soloAhorro,/data-id="extra"/);assert.doesNotMatch(soloAhorro,/data-id="nom"|Traspaso entre cuentas<\/span>/);
+});
+
+test('ordenación de carpetas: conserva cabeceras y orden interno y permite ordenar cada nivel',()=>{
+ const grupo='Gastos fijos',partidas=[
+  {...p,id_partida:'luz',partida:'Luz',subtipo:'Vivienda',orden:10},
+  {...p,id_partida:'movil',partida:'Móvil',subtipo:'Telecomunicaciones',orden:20},
+  {...p,id_partida:'agua',partida:'Agua',subtipo:'Vivienda',orden:30},
+  {...p,id_partida:'netflix',partida:'Netflix',subtipo:'Telecomunicaciones',orden:40}
+ ],rr={...r,partidas};
+ const html=vistaPresupuesto(rr,'todo',null,cuentas);
+ assert.match(html,/data-action="ordenar-carpetas" data-grupo="Gastos fijos"/);
+ assert.equal((html.match(/data-action="ordenar-grupo"/g)||[]).length,2);
+ // Todos los controles de ordenación son descendientes del contenido, no de las cabeceras.
+ for(const m of html.matchAll(/<summary[^>]*>[\s\S]*?<\/summary>/g))assert.doesNotMatch(m[0],/Ordenar|ordenar-grupo|ordenar-carpetas/);
+ const plegadas=new Set(['presupuesto:["Gastos fijos"]','presupuesto:["Gastos fijos","sub:vivienda"]']);
+ const plegado=vistaPresupuesto(rr,'todo',null,cuentas,null,null,'','todos','','todos',plegadas);
+ assert.equal(plegado.match(/<summary class="carpeta-cabecera">.*?<\/summary>/)[0],html.match(/<summary class="carpeta-cabecera">.*?<\/summary>/)[0]);
+ const ordenar=vistaPresupuesto(rr,'todo',null,cuentas,null,{modo:'carpetas',grupo,ids:['sub:telecomunicaciones','sub:vivienda']});
+ assert.ok(ordenar.indexOf('carpeta-subtitulo">Telecomunicaciones')<ordenar.indexOf('carpeta-subtitulo">Vivienda'));
+ assert.ok(ordenar.indexOf('data-id="luz"')<ordenar.indexOf('data-id="agua"'));
+ assert.equal((ordenar.match(/data-action="mover-carpeta"/g)||[]).length,4);
+ assert.doesNotMatch(ordenar,/data-action="mover-partida"/);
+ const interior=vistaPresupuesto(rr,'todo',null,cuentas,null,{modo:'partidas',grupo,subgrupo:'sub:vivienda',ids:['agua','luz']});
+ assert.ok(interior.indexOf('carpeta-subtitulo">Vivienda')<interior.indexOf('carpeta-subtitulo">Telecomunicaciones'));
+ assert.ok(interior.indexOf('aria-label="Subir Agua"')<interior.indexOf('aria-label="Subir Luz"'));
+ assert.equal((interior.match(/data-action="mover-partida"/g)||[]).length,4);
+ assert.match(interior,/data-modo="monedas" data-id="movil"/);
+});
+test('orden de carpetas guardado en el maestro incluye partidas ocultas y se mantiene con filtros',()=>{
+ const maestras=[
+  {id:'a',tipo:'gasto',grupo:'Fijos',subtipo:'Vivienda',orden:10},
+  {id:'b',tipo:'gasto',grupo:'Fijos',subtipo:'Telecomunicaciones',orden:20},
+  {id:'c',tipo:'gasto',grupo:'Fijos',subtipo:'Vivienda',orden:30},
+  {id:'d',tipo:'gasto',grupo:'Fijos',subtipo:'Salud',orden:40},
+  {id:'e',tipo:'gasto',grupo:'Fijos',subtipo:'Telecomunicaciones',orden:50},
+ ];
+ const cambios=cambiosOrdenCarpetas(maestras,['sub:vivienda','sub:telecomunicaciones'],['sub:telecomunicaciones','sub:vivienda']);
+ const mapa=new Map(cambios.map(c=>[c.id,c.orden])),ordenadas=maestras.map(p=>({...p,orden:mapa.get(p.id)??p.orden})).sort((a,b)=>a.orden-b.orden);
+ assert.deepEqual(ordenadas.map(p=>p.id),['b','e','a','c','d']);
+ const rangos=rangosCarpetas(ordenadas);
+ const seleccion=ordenadas.filter(p=>['e','a','d'].includes(p.id)).map(p=>({...p,ordenCarpeta:rangos.get(claveOrdenCarpeta(p))}));
+ assert.deepEqual(ordenarSecciones(seleccion).map(([k])=>k),['sub:telecomunicaciones','sub:vivienda','sub:salud']);
+ const interior=cambiosOrden(ordenadas.filter(p=>p.subtipo==='Vivienda'),['a','c'],['c','a']);
+ assert.deepEqual(interior.map(p=>p.id),['c','a']);
+ assert.deepEqual(cambiosOrdenCarpetas(maestras,['sub:vivienda','sub:telecomunicaciones'],['sub:vivienda','sub:telecomunicaciones']),[]);
 });

@@ -1,3 +1,4 @@
+import {mapaGrupos,claveGrupo} from '../../utilidades/clasificacion.js';
 // La agrupación visual no cambia las partidas, los importes ni sus reglas de registro.
 export function grupoVisual(p){
  if(p.tipo==='ingreso')return 'Ingresos';
@@ -32,6 +33,27 @@ export const claveSubgrupo=p=>nombreSubgrupo(p)?'sub:'+normalizar(nombreSubgrupo
 // Un ingreso conserva también su conjunto de origen, aunque tenga un subgrupo.
 export const nombreSeccionSubgrupo=p=>grupoIngreso(p)&&p.subtipo?grupoIngreso(p)+' · '+p.subtipo:nombreSubgrupo(p);
 export const claveSeccionSubgrupo=p=>grupoIngreso(p)&&p.subtipo?'ingreso:'+JSON.stringify([p.grupo,claveSubgrupo(p)]):claveSubgrupo(p);
+// Usamos todo el catálogo, incluso las partidas de otros meses, para que
+// una carpeta tenga siempre la misma posición aunque se apliquen filtros.
+export function maestrasClasificadas(datos){
+ const grupos=mapaGrupos(datos),subtipos=new Map((datos.subtipos_partidas||[]).map(s=>[s.id,s.nombre]));
+ return (datos.partidas||[]).map(p=>({...p,nombre_grupo:grupos.get(claveGrupo(p.tipo,p.grupo))||p.grupo,subtipo:subtipos.get(p.id_subtipo)||''}));
+}
+export const claveOrdenCarpeta=p=>JSON.stringify([grupoVisual(p),claveSeccionSubgrupo(p)]);
+export function rangosCarpetas(maestras){
+ const rangos=new Map();
+ for(const p of maestras){const k=claveOrdenCarpeta(p),o=Number(p.orden);if(Number.isFinite(o))rangos.set(k,Math.min(rangos.get(k)??Infinity,o));}
+ return rangos;
+}
+export function ordenarSecciones(filas){
+ const mapa=new Map();
+ for(const p of filas){
+  const k=claveSeccionSubgrupo(p),o=Number(p.ordenCarpeta??p.orden);
+  if(!mapa.has(k))mapa.set(k,{titulo:nombreSeccionSubgrupo(p)||'Sin subgrupo',filas:[],orden:Number.isFinite(o)?o:Infinity});
+  const seccion=mapa.get(k);seccion.filas.push(p);if(Number.isFinite(o))seccion.orden=Math.min(seccion.orden,o);
+ }
+ return [...mapa].sort((a,b)=>a[1].orden-b[1].orden);
+}
 const claveGrupoIngreso=p=>grupoIngreso(p)?'sub:'+normalizar(grupoIngreso(p)):'';
 export function coincidePartida(p,busqueda='',categoria='todos',subgrupo='todos'){
  const grupo=grupoVisual(p);
@@ -83,6 +105,19 @@ export function cambiosOrden(partidas,original,nuevo){
   const orden=Math.max(Number(maestras[j].orden),anterior+1);anterior=orden;
   return {id,orden,anterior:mapa.get(id)};
  }).filter(c=>c.orden!==c.anterior);
+}
+// Reordenar carpetas conserva el orden interno de todas sus partidas.
+export function cambiosOrdenCarpetas(maestras,original,nuevo){
+ const ordenadas=maestras.slice().sort((a,b)=>Number(a.orden)-Number(b.orden)||String(a.id).localeCompare(String(b.id)));
+ const secciones=new Map(ordenarSecciones(ordenadas)),conjunto=new Set(original);
+ if(conjunto.size!==original.length||nuevo.length!==original.length||new Set(nuevo).size!==nuevo.length||nuevo.some(k=>!conjunto.has(k))||original.some(k=>!secciones.has(k)))throw new Error('El nuevo orden de carpetas no es válido.');
+ if(original.every((k,i)=>k===nuevo[i]))return [];
+ let i=0;
+ const destino=[...secciones.keys()].map(k=>conjunto.has(k)?nuevo[i++]:k);
+ // Incluimos partidas ocultas y de otros meses para evitar que las carpetas
+ // vuelvan a cambiar de posición al cambiar los filtros.
+ const ids=ordenadas.map(p=>p.id),nuevos=destino.flatMap(k=>secciones.get(k).filas.map(p=>p.id));
+ return cambiosOrden(ordenadas,ids,nuevos);
 }
 export async function guardarOrden(cambios,escribir){
  const resultados=await Promise.allSettled(cambios.map(c=>escribir(c.id,c.orden)));

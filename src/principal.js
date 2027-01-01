@@ -4,7 +4,8 @@ import {resumenMes} from './utilidades/finanzas.js';
 import {icon} from './componentes/iconos.js';
 import {vistaInicio} from './modulos/inicio/vista.js';
 import {vistaPresupuesto,vistaPartidasPresupuesto} from './modulos/presupuesto/vista.js';
-import {grupoVisual,filasPresupuesto,moverPartida,cambiosOrden,guardarOrden,opcionesSubgrupos} from './modulos/presupuesto/orden.js';
+import {grupoVisual,filasPresupuesto,moverPartida,cambiosOrden,guardarOrden,opcionesSubgrupos,claveSeccionSubgrupo,ordenarSecciones,maestrasClasificadas,cambiosOrdenCarpetas} from './modulos/presupuesto/orden.js';
+import {claveCarpetaPresupuesto} from './modulos/presupuesto/carpetas.js';
 import {datosReal} from './modulos/presupuesto/real.js';
 import {vistaMovimientos} from './modulos/movimientos/vista.js';
 import {vistaAhorro} from './modulos/ahorro/vista.js';
@@ -81,6 +82,11 @@ app.addEventListener('input',e=>{if(e.target.id==='buscar-partida'){if(estado.or
 app.addEventListener('change',e=>{if(estado.ordenEdicion?.guardando){if(e.target.id==='selector-mes')e.target.value=estado.mes;return;}if(e.target.id==='selector-mes')mesNuevo(e.target.value);if(e.target.id==='ejercicio-config'){estado.ejercicioConfig=Number(e.target.value);render();}if(e.target.id==='mes-config'){estado.mesConfig=Number(e.target.value);render();}if(e.target.id==='categoria-partida'){estado.categoriaPresupuesto=e.target.value;estado.subgrupoPresupuesto='todos';refrescarPartidas(true);}if(e.target.id==='subgrupo-partida-filtro'){estado.subgrupoPresupuesto=e.target.value;refrescarPartidas(true);}if(e.target.id==='filtro-movimientos'){estado.filtroMovimientos=e.target.value;render();}});
 app.addEventListener('toggle',e=>{if(e.target.matches?.('.carpeta-grupo'))actualizarBotonCarpetas();},true);
 app.addEventListener('click',async e=>{
+ const resumen=e.target.closest('summary');
+ if(resumen&&estado.ordenEdicion){
+  const carpeta=resumen.parentElement,edicion=estado.ordenEdicion;
+  if(carpeta.open&&[claveCarpetaPresupuesto(edicion.grupo),claveCarpetaPresupuesto(edicion.grupo,edicion.subgrupo)].includes(carpeta.dataset.carpeta)){e.preventDefault();notificar('Guarda o cancela el orden antes de plegar esta carpeta.');return;}
+ }
  const btn=e.target.closest('[data-action]');if(!btn||btn.disabled||estado.ordenEdicion?.guardando)return;
  const a=btn.dataset.action,id=btn.dataset.id,r=estado.datos?resumenMes(estado.datos,estado.mes):null;
  try{
@@ -97,15 +103,20 @@ app.addEventListener('click',async e=>{
    guardarCarpetas();actualizarBotonCarpetas();
   }
   else if(a==='ordenar-grupo'){
-   const grupo=btn.dataset.grupo,ids=filasPresupuesto(r,estado.filtroPresupuesto,estado.busquedaPresupuesto,estado.categoriaPresupuesto,estado.subgrupoPresupuesto).filter(p=>grupoVisual(p)===grupo).map(p=>p.id_partida);
+   const grupo=btn.dataset.grupo,subgrupo=btn.dataset.subgrupo,ids=filasPresupuesto(r,estado.filtroPresupuesto,estado.busquedaPresupuesto,estado.categoriaPresupuesto,estado.subgrupoPresupuesto).filter(p=>grupoVisual(p)===grupo&&claveSeccionSubgrupo(p)===subgrupo).map(p=>p.id_partida);
    if(ids.length<2)return;
-   estado.edicionReal=null;estado.ordenEdicion={grupo,original:ids,ids:ids.slice(),guardando:false};render();
+   estado.edicionReal=null;estado.ordenEdicion={modo:'partidas',grupo,subgrupo,original:ids,ids:ids.slice(),guardando:false};render();
   }
-  else if(a==='mover-partida'){
+  else if(a==='ordenar-carpetas'){
+   const grupo=btn.dataset.grupo,filas=filasPresupuesto(r,estado.filtroPresupuesto,estado.busquedaPresupuesto,estado.categoriaPresupuesto,estado.subgrupoPresupuesto).filter(p=>grupoVisual(p)===grupo),ids=ordenarSecciones(filas).map(([k])=>k);
+   if(ids.length<2)return;
+   estado.edicionReal=null;estado.ordenEdicion={modo:'carpetas',grupo,original:ids,ids:ids.slice(),guardando:false};render();
+  }
+  else if(a==='mover-partida'||a==='mover-carpeta'){
    const edicion=estado.ordenEdicion;if(!edicion)return;
    const y=btn.getBoundingClientRect().top;
    edicion.ids=moverPartida(edicion.ids,id,Number(btn.dataset.direccion));render();
-   const botones=[...app.querySelectorAll('[data-action="mover-partida"]')],nuevo=botones.find(b=>b.dataset.id===id&&b.dataset.direccion===btn.dataset.direccion&&!b.disabled)||botones.find(b=>b.dataset.id===id&&!b.disabled);
+   const botones=[...app.querySelectorAll('[data-action="'+a+'"]')],nuevo=botones.find(b=>b.dataset.id===id&&b.dataset.direccion===btn.dataset.direccion&&!b.disabled)||botones.find(b=>b.dataset.id===id&&!b.disabled);
    if(nuevo){window.scrollBy(0,nuevo.getBoundingClientRect().top-y);nuevo.focus({preventScroll:true});}
   }
   else if(a==='cancelar-orden'){estado.ordenEdicion=null;render();}
@@ -113,8 +124,8 @@ app.addEventListener('click',async e=>{
    const edicion=estado.ordenEdicion;if(!edicion)return;
    edicion.guardando=true;render();
    try{
-    const maestras=estado.datos.partidas.filter(p=>grupoVisual(p)===edicion.grupo);
-    const cambios=cambiosOrden(maestras,edicion.original,edicion.ids);
+    const maestras=maestrasClasificadas(estado.datos).filter(p=>grupoVisual(p)===edicion.grupo);
+    const cambios=edicion.modo==='carpetas'?cambiosOrdenCarpetas(maestras,edicion.original,edicion.ids):cambiosOrden(maestras.filter(p=>claveSeccionSubgrupo(p)===edicion.subgrupo),edicion.original,edicion.ids);
     await guardarOrden(cambios,async(id,orden)=>{
      const filas=await update('partidas',id,{orden});
      if(!Array.isArray(filas)||!filas.some(p=>p.id===id&&Number(p.orden)===orden))throw new Error('No se guardó una de las partidas.');
