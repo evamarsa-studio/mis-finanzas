@@ -44,3 +44,18 @@ test('el saldo real no modifica el plan y el futuro no muestra desviación ficti
  assert.equal(b[0].desviacion,-44000);
  assert.equal(b[1].ahorroReal,null);
 });
+
+test('los totales del mes añaden solo los importes previstos todavía pendientes',()=>{
+ const d=structuredClone(datos);
+ d.vista_resumen_mensual[0].ingresos_pendientes=200;
+ const r=resumenMes(d,mes);
+ assert.equal(r.entradasTotales,80000);
+ assert.equal(r.salidasTotales,31000);
+ assert.equal(r.entradasRegistradas,60000);
+ assert.equal(r.salidasRegistradas,15000);
+ d.vista_resumen_mensual[0].gastos_pendientes=0;
+ d.vista_resumen_mensual[0].ingresos_pendientes=0;
+ const cerrado=resumenMes(d,mes);
+ assert.equal(cerrado.salidasTotales,cerrado.salidasRegistradas);
+ assert.equal(cerrado.entradasTotales,cerrado.entradasRegistradas);
+});

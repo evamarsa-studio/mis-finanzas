@@ -56,8 +56,8 @@ export function movimiento(idPartida,idMovimiento){
  form.elements.tipo.addEventListener('change',dibujar);dibujar();
  }});
 }
-export function presupuestoMensual(id){
- const {datos,mes}=contexto.estado;const p=datos.partidas.find(x=>x.id===id),fila=datos.presupuesto_mensual.find(x=>x.id_partida===id&&x.mes===mes),anio=Number(mes.slice(0,4)),m=Number(mes.slice(5,7));
+export function presupuestoMensual(id,mesElegido){
+ const {datos}=contexto.estado,mes=mesElegido||contexto.estado.mes;const p=datos.partidas.find(x=>x.id===id),fila=datos.presupuesto_mensual.find(x=>x.id_partida===id&&x.mes===mes),anio=Number(mes.slice(0,4)),m=Number(mes.slice(5,7));
  if(!p)throw new Error('No se encontró la partida.');
  if(p.grupo==='Extraordinarios')throw new Error('Los extraordinarios no tienen presupuesto previsto. Registra el gasto real con +.');
  formulario('Presupuesto · '+p.nombre,money('importe','Importe previsto (€)',fila?.importe_previsto||0)+check('restaurar','Restaurar el importe del presupuesto base',false),async fd=>{

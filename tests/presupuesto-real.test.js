@@ -21,8 +21,10 @@ test('recibo registrado: corregir el real conserva su id, cuenta, fecha y descri
 test('varios tiques: se añade un nuevo importe o se corrige el tique elegido',()=>{
  const v={id:'tique',tipo:'gasto',id_partida:'luz',id_cuenta:'p',fecha:'2020-01-07',importe:20};
  const pp={...p,es_recibo_fijo:false,pendiente_previsto:60},rr={...r,movimientos:[v]};
- assert.equal(prepararReal(rr,pp,cuentas,null,fechaActual).importe,60);
- assert.equal(datosReal(rr,pp,cuentas,null,{importe:15,cuenta:'p',fecha:fechaActual},fechaActual).id,null);
+ assert.equal(prepararReal(rr,pp,cuentas,null,fechaActual).importe,20);
+ assert.equal(datosReal(rr,pp,cuentas,null,{importe:15,cuenta:'p',fecha:fechaActual},fechaActual).id,'tique');
+ assert.equal(prepararReal(rr,pp,cuentas,null,fechaActual,'nuevo').importe,'');
+ assert.equal(datosReal(rr,pp,cuentas,null,{importe:15,cuenta:'p',fecha:fechaActual},fechaActual,'nuevo').id,null);
  assert.equal(datosReal(rr,pp,cuentas,'tique',{importe:22,cuenta:'p',fecha:v.fecha},fechaActual).id,'tique');
 });
 test('cerrados, fechas ajenas al mes y cuentas inválidas se rechazan',()=>{
@@ -42,5 +44,16 @@ test('pendientes: editor real en la fila, sin edición de presupuesto; el real g
  assert.match(html,/name="importe"[^>]+value="80"/);
  const pp={...p,restante:0,real:7400,cantidad:1};
  assert.match(vistaPresupuesto({...r,partidas:[pp]},'pendientes',null,cuentas,'luz'),/Real guardado/);
- assert.match(vistaPresupuesto(r,'todo',null,cuentas),/Editar presupuesto/);
+ assert.doesNotMatch(vistaPresupuesto(r,'todo',null,cuentas),/data-action="editar-mes"/);
+ assert.match(vistaPresupuesto(r,'todo',null,cuentas),/Configurar presupuesto/);
+ assert.doesNotMatch(vistaPresupuesto(r,'todo',null,cuentas),/data-nuevo="1"/);
+ assert.match(vistaPresupuesto({...r,partidas:[pp]},'todo',null,cuentas),/data-nuevo="1"/);
+});
+
+test('el botón + crea un importe nuevo incluso para un recibo previamente pagado',()=>{
+ const mov={id:'recibo',tipo:'gasto',id_partida:'luz',id_cuenta:'p',fecha:'2020-01-07',importe:75,descripcion:'Recibo'};
+ const rr={...r,movimientos:[mov]};
+ assert.equal(prepararReal(rr,p,cuentas,null,fechaActual,'nuevo').importe,'');
+ assert.equal(datosReal(rr,p,cuentas,null,{importe:10,cuenta:'p',fecha:fechaActual},fechaActual,'nuevo').id,null);
+ assert.equal(datosReal(rr,p,cuentas,null,{importe:76,cuenta:'p',fecha:mov.fecha},fechaActual,'editar').id,'recibo');
 });

@@ -15,12 +15,14 @@ export function resumenMes(datos,mes){
  const retirado=desdeAhorro+sum(m=>m.tipo==='gasto'&&tipos.get(m.id_cuenta)==='ahorro');
  const ingresosReales=cent(fila?.ingresos_reales),gastosReales=cent(fila?.gastos_reales);
  const ejercicio=datos.ejercicios.find(e=>e.anio===Number(mes.slice(0,4)));
- const saldoPagos=cent(fila?.saldo_pagos), gastosPendientes=cent(fila?.gastos_pendientes);
+ const saldoPagos=cent(fila?.saldo_pagos), gastosPendientes=cent(fila?.gastos_pendientes),ingresosPendientes=cent(fila?.ingresos_pendientes);
+ const entradasRegistradas=ingresosReales+desdeAhorro,salidasRegistradas=gastosReales+haciaAhorro;
  return {mes,ejercicio,cuentas,partidas,movimientos,cerrado:!!fila?.cerrado,
   objetivo:cent(fila?.objetivo_traspaso_mensual),saldoPagos,saldoAhorro:cent(fila?.saldo_ahorro),
   ingresosPrevistos:cent(fila?.ingresos_previstos),gastosPrevistos:cent(fila?.gastos_previstos),
-  ingresosReales,gastosReales,entradasRegistradas:ingresosReales+desdeAhorro,salidasRegistradas:gastosReales+haciaAhorro,desdeAhorro,haciaAhorro,
-  gastosPendientes,ingresosPendientes:cent(fila?.ingresos_pendientes),
+  ingresosReales,gastosReales,entradasRegistradas,salidasRegistradas,desdeAhorro,haciaAhorro,
+  entradasTotales:entradasRegistradas+ingresosPendientes,salidasTotales:salidasRegistradas+gastosPendientes,
+  gastosPendientes,ingresosPendientes,
   dineroLibre:saldoPagos-gastosPendientes,ahorroNeto:cent(fila?.ahorro_neto_real),aportado,retirado};
 }
 export function anual(datos,anio,ahora=today()){
