@@ -1,6 +1,6 @@
 import {getSession,login,logout,loadData,insert,update,rpc} from './servicios/api.js';
 import {today,monthOf,monthName,shiftMonth,esc,cent,euro} from './utilidades/formato.js';
-import {resumenMes} from './utilidades/finanzas.js';
+import {resumenMes,anual} from './utilidades/finanzas.js';
 import {icon} from './componentes/iconos.js';
 import {vistaInicio} from './modulos/inicio/vista.js';
 import {vistaPresupuesto} from './modulos/presupuesto/vista.js';
@@ -39,7 +39,8 @@ function render(){
  const r=resumenMes(estado.datos,estado.mes);
  if(!estado.datos.ejercicios.length){app.innerHTML='<article class="card login"><h2>Sin ejercicio configurado</h2><p>Necesitas un ejercicio antes de empezar.</p><button class="secondary wide" data-action="nuevo-ejercicio">Crear ejercicio</button><button class="text wide" data-action="salir">Cerrar sesión</button></article>';return;}
  const pantalla=estado.pantalla;
- const contenido=pantalla==='inicio'?vistaInicio(r):pantalla==='presupuesto'?vistaPresupuesto(r,estado.filtroPresupuesto,estado.edicionReal,estado.datos.cuentas,estado.ultimoReal):pantalla==='movimientos'?vistaMovimientos(estado.datos,r,estado.filtroMovimientos):pantalla==='ahorro'?vistaAhorro(estado.datos,estado.mes):vistaConfiguracion(estado.datos,r,estado.seccion,estado.ejercicioConfig,estado.mesConfig);
+ const ahorroProyectado=pantalla==='inicio'&&r.futuro?anual(estado.datos,Number(estado.mes.slice(0,4))).find(m=>m.mes===estado.mes)?.proyeccion??null:null;
+ const contenido=pantalla==='inicio'?vistaInicio(r,ahorroProyectado):pantalla==='presupuesto'?vistaPresupuesto(r,estado.filtroPresupuesto,estado.edicionReal,estado.datos.cuentas,estado.ultimoReal):pantalla==='movimientos'?vistaMovimientos(estado.datos,r,estado.filtroMovimientos):pantalla==='ahorro'?vistaAhorro(estado.datos,estado.mes):vistaConfiguracion(estado.datos,r,estado.seccion,estado.ejercicioConfig,estado.mesConfig);
  app.innerHTML='<header class="top"><div class="brand"><img class="brand-mark" src="./recursos/icono.svg?v=2" alt=""> Mis finanzas</div><button class="icon-btn" data-action="config" data-section="" aria-label="Configuración">'+icon('settings')+'</button></header>'+(pantalla==='config'?'':selectorMes(r))+(navigator.onLine?'':'<p class="offline">Sin conexión. No se pueden sincronizar nuevos movimientos.</p>')+'<section id="contenido">'+contenido+'</section>'+nav();
 }
 function ir(pantalla){estado.edicionReal=null;estado.ultimoReal=null;estado.pantalla=pantalla;if(pantalla==='presupuesto')estado.filtroPresupuesto='todo';render();window.scrollTo(0,0);}

@@ -1,7 +1,7 @@
 # Funcionamiento de la app
 
 ## Inicio
-Se muestran saldos registrados por cuenta, gastos pendientes, dinero libre (saldo de cuentas de pagos menos gastos pendientes), presupuestos de disfrute y aportaciones a ahorro. No se reserva un margen mínimo.
+Se muestran saldos registrados por cuenta, gastos pendientes, dinero libre (saldo de pagos o inicio previsto, más ingresos pendientes, menos gastos pendientes y ahorro reservado), presupuestos de disfrute y aportaciones a ahorro. No se reserva un margen mínimo.
 
 ## Presupuesto
 Cada ejercicio tiene su propio presupuesto base. Los meses de aplicación son explícitos y pueden seleccionarse individualmente. El presupuesto mensual se genera a partir del base, conservando los meses cerrados y, por defecto, los ajustes manuales. Los ingresos y gastos reales se obtienen del histórico de movimientos.
@@ -17,3 +17,5 @@ La proyección usa los gastos previstos y los ingresos presupuestados que faltan
 
 ## Instalación
 Desde Safari en iPhone, abrir la URL de GitHub Pages, pulsar Compartir y Añadir a pantalla de inicio. Se cachea el código estático; registrar o editar datos necesita conexión.
+
+Los ingresos del grupo editable «Ingresos para ahorro» se reservan al 100% en la previsión. No se crean movimientos ficticios: las aportaciones reales se registran normalmente. Los meses futuros parten de los ingresos de ese mes (más el saldo real anterior si está cerrado); se supone que el sobrante de los meses abiertos se traspasa a ahorro. Las cuentas proyectadas se identifican como previsiones, no como saldos bancarios.
