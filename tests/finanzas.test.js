@@ -218,7 +218,7 @@ test('traspaso registrado: presupuesto actualizado y conciliación con saldo ini
  assert.equal(r.traspasosPorCuenta.find(c=>c.id==='a').neto,-20000);
  assert.equal(r.traspasosPorCuenta.reduce((s,c)=>s+c.neto,0),0);
  assert.ok(html.includes('Estimado al cierre</span><strong class="negative">'+euro(-2000)));
- assert.doesNotMatch(html,/<h3>Resultado<\/h3>.*?Inicial<\/span>/);
+ assert.ok(html.includes('Previsto inicial</span><strong class="negative">'+euro(-22000)));
  const inicio=vistaInicio(r);
  assert.ok(inicio.includes('Saldo inicial de pagos</span><strong class="">+'+euro(5000)));
  assert.equal(d.movimientos.length,3);

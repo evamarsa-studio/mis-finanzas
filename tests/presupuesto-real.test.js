@@ -201,7 +201,10 @@ test('resultado: las tres cifras principales son los totales estimados, sin mezc
  assert.ok(html.includes('Total del mes</span><strong class="positive">'+euro(320000)));
  assert.ok(html.includes('Total del mes</span><strong class="negative">'+euro(-318000)));
  assert.ok(resultado.includes('Estimado al cierre</span><strong class="positive">'+euro(2000)));
- assert.doesNotMatch(resultado,/Previsto|Real<\/span>|Pendiente/);
+ assert.ok(resultado.includes('Previsto inicial</span><strong class="negative">'+euro(-58000)));
+ assert.doesNotMatch(resultado,/Real<\/span>|Pendiente/);
+ assert.ok(html.includes('Previsto inicial</span><strong class="positive">'+euro(260000)));
+ assert.ok(html.includes('Previsto inicial</span><strong class="negative">'+euro(-318000)));
  assert.deepEqual(totalesCuadroMando({...rr,salidasTotales:348000,salidasAhorroPagos:30000}),{ingresos:320000,gastos:318000,resultado:-28000,otrasSalidas:30000});
  const ahorro=vistaPresupuesto({...rr,salidasTotales:348000,salidasAhorroPagos:30000},'todo',null,cuentas);
  assert.ok(ahorro.includes('Ahorro aportado</span><strong class="negative">'+euro(-30000)));

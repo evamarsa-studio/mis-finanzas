@@ -9,9 +9,9 @@ function filaResumen(etiqueta,valor,principal=false){
  const clase=valor<0?'negative':valor>0?'positive':'';
  return '<div class="presupuesto-resumen-linea '+(principal?'presupuesto-resumen-principal':'')+'"><span>'+etiqueta+'</span><strong class="'+clase+'">'+euro(valor)+'</strong></div>';
 }
-function tarjetaResumen(titulo,total,real,pendiente,gasto=false){
+function tarjetaResumen(titulo,total,previsto,real,pendiente,gasto=false){
  const fila=(etiqueta,valor,principal=false)=>filaResumen(etiqueta,importeResumen(valor,gasto),principal);
- return '<article class="card presupuesto-resumen '+(gasto?'resumen-gastos':'resumen-ingresos')+'"><h3>'+titulo+'</h3>'+fila('Total del mes',total,true)+fila(gasto?'Pagado':'Cobrado',real)+fila(gasto?'Pend. de pago':'Pend. de cobro',pendiente)+'</article>';
+ return '<article class="card presupuesto-resumen '+(gasto?'resumen-gastos':'resumen-ingresos')+'"><h3>'+titulo+'</h3>'+fila('Total del mes',total,true)+fila('Previsto inicial',previsto)+fila(gasto?'Pagado':'Cobrado',real)+fila(gasto?'Pend. de pago':'Pend. de cobro',pendiente)+'</article>';
 }
 export function totalesCuadroMando(r){
  // El encabezado compara ingresos y gastos estimados del mes, no el plan inicial con el real.
@@ -25,7 +25,7 @@ function tarjetaResultado(r,totales){
  const tono=resultado<0?'total-negativo':resultado>0?'total-positivo':'total-neutro';
  // Si hay dinero transferido fuera de pagos, se explica la diferencia respecto a ingresos menos gastos.
  const ahorro=r.salidasAhorroPagos||0;
- return '<article class="card presupuesto-resultado total-destacado '+tono+'" aria-label="Resultado estimado del mes"><h3>Resultado</h3>'+filaResumen(r.cerrado?'Al cierre':'Estimado al cierre',resultado,true)+(otrasSalidas?filaResumen(otrasSalidas===ahorro?'Ahorro aportado':'Otras salidas',-otrasSalidas):'')+'</article>';
+ return '<article class="card presupuesto-resultado total-destacado '+tono+'" aria-label="Resultado estimado del mes"><h3>Resultado</h3>'+filaResumen(r.cerrado?'Al cierre':'Estimado al cierre',resultado,true)+filaResumen('Previsto inicial',importeResumen(r.ingresosPrevistos)-importeResumen(r.gastosPrevistos))+(otrasSalidas?filaResumen(otrasSalidas===ahorro?'Ahorro aportado':'Otras salidas',-otrasSalidas):'')+'</article>';
 }
 export function vistaPresupuesto(r,filtro,edicion=null,cuentas=[],ultimoReal=null,ordenEdicion=null,busqueda='',categoria='todos'){
  const totales=totalesCuadroMando(r);
@@ -35,7 +35,7 @@ export function vistaPresupuesto(r,filtro,edicion=null,cuentas=[],ultimoReal=nul
  const gruposExtra=[...new Set(r.partidas.map(grupoVisual))].filter(g=>g&&!gruposBase.includes(g));
  const categorias=[['todos','Todos los grupos'],['gastos','Todos los gastos'],...gruposBase.concat(gruposExtra).map(g=>[g,g])];
  const buscar='<div class="presupuesto-busqueda"><input type="search" id="buscar-partida" aria-label="Buscar partida" placeholder="Buscar partida…" value="'+esc(busqueda)+'"><select id="categoria-partida" aria-label="Filtrar por grupo">'+categorias.map(([v,n])=>'<option value="'+esc(v)+'" '+(categoria===v?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></div>';
- return '<div class="presupuesto-pantalla"><div class="grid presupuesto-resumen-grid">'+tarjetaResumen('Ingresos',totales.ingresos,r.entradasRegistradas??r.ingresosReales,r.ingresosPendientes)+tarjetaResumen('Gastos',totales.gastos,r.gastosReales,r.gastosPendientes,true)+tarjetaResultado(r,totales)+'</div><h2 class="section presupuesto-titulo">Presupuesto del mes</h2>'+tabs+buscar+'<div class="budget-legend"><span>'+icon('coins')+' Registrar pago o cobro</span><span>'+icon('pencil')+' Editar partida</span></div><div id="partidas-presupuesto">'+vistaPartidasPresupuesto(r,filtro,edicion,cuentas,ultimoReal,ordenEdicion,busqueda,categoria)+'</div><button class="secondary wide" data-action="config" data-section="mensual">Configurar presupuesto</button><button class="secondary wide" data-action="'+(r.cerrado?'reabrir':'cerrar')+'">'+(r.cerrado?'Reabrir mes':'Revisar y cerrar mes')+'</button></div>';
+ return '<div class="presupuesto-pantalla"><div class="grid presupuesto-resumen-grid">'+tarjetaResumen('Ingresos',totales.ingresos,r.ingresosPrevistos,r.entradasRegistradas??r.ingresosReales,r.ingresosPendientes)+tarjetaResumen('Gastos',totales.gastos,r.gastosPrevistos,r.gastosReales,r.gastosPendientes,true)+tarjetaResultado(r,totales)+'</div><h2 class="section presupuesto-titulo">Presupuesto del mes</h2>'+tabs+buscar+'<div class="budget-legend"><span>'+icon('coins')+' Registrar pago o cobro</span><span>'+icon('pencil')+' Editar partida</span></div><div id="partidas-presupuesto">'+vistaPartidasPresupuesto(r,filtro,edicion,cuentas,ultimoReal,ordenEdicion,busqueda,categoria)+'</div><button class="secondary wide" data-action="config" data-section="mensual">Configurar presupuesto</button><button class="secondary wide" data-action="'+(r.cerrado?'reabrir':'cerrar')+'">'+(r.cerrado?'Reabrir mes':'Revisar y cerrar mes')+'</button></div>';
 }
 export function vistaPartidasPresupuesto(r,filtro,edicion=null,cuentas=[],ultimoReal=null,ordenEdicion=null,busqueda='',categoria='todos'){
  const filas=filasPresupuesto(r,filtro,busqueda,categoria);
